@@ -35,6 +35,32 @@ export const products = [
 
 export type ProductId = (typeof products)[number]["id"];
 
+// Product spec details (materials, finish, edition, COA, stand). These are
+// display-only descriptors; prices and stock remain defined above.
+export const productSpecs: Record<ProductId, { materials: string; finish: string; edition: string; coa: string; stand: string }> = {
+  "spider-man-mask": {
+    materials: "Composite resin shell over a printed faceplate",
+    finish: "High-gloss lacquer with matte web detailing",
+    edition: "Limited issue · individually numbered",
+    coa: "Includes a signed certificate of authenticity",
+    stand: "Displayed on a fitted acrylic pedestal",
+  },
+  "doctor-doom-mask": {
+    materials: "Metal-look faceplate over a sculpted composite shell",
+    finish: "Burnished silver with satin hood panels",
+    edition: "Limited issue · individually numbered",
+    coa: "Includes a signed certificate of authenticity",
+    stand: "Displayed on a fitted acrylic pedestal",
+  },
+};
+
+// Shipping and exchange terms, surfaced on product and checkout pages.
+export const fulfillment = {
+  shippingLabel: "Bangladesh-wide delivery",
+  exchangeLabel: "30-day exchange for unused masks in original packaging",
+  note: "Delivery is charged at the flat fee shown before submission. Return requests must be raised before the courier leaves the hub.",
+} as const;
+
 export const delivery = {
   id: "bangladesh-standard",
   label: "Bangladesh-wide delivery",
