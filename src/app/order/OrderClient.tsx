@@ -41,7 +41,7 @@ export default function OrderClient() {
       return;
     }
     saveNow();
-    router.push("/payment");
+    router.push("/review");
   }
 
   return <div className="checkout-page" id="top"><SiteHeader />

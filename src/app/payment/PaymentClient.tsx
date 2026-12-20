@@ -141,7 +141,7 @@ export default function PaymentClient() {
   return <div className={`checkout-page payment-page${!receipt && hasCompleteOrder ? " payment-page--review" : ""}`} id="top"><SiteHeader />
     <main id="main" className="checkout-main">
       {receipt ? <Confirmation receipt={receipt} /> : !ready || !receiptReady ? <div className="payment-loading shell" role="status"><div className="loading-spinner" /> PREPARING YOUR ORDER...</div> : !hasCompleteOrder ? <EmptyPayment /> : <div className="shell">
-        <Link href="/order" className="checkout-back"><ArrowLeft size={17} /> BACK TO EDIT ORDER</Link>
+        <Link href="/review" className="checkout-back"><ArrowLeft size={17} /> BACK TO RECEIPT</Link>
         <div className="checkout-topline"><div><div className="eyebrow"><span className="diamond-mark" aria-hidden="true" /> ALMOST IN YOUR UNIVERSE / 002</div><h1>ONE LAST <span>LOOK.</span></h1><p>Check the transfer details, then submit for verification.</p></div><div className="checkout-steps" aria-label="Checkout progress"><span className="checkout-steps__done"><CheckIcon size={16} /> YOUR ORDER</span><span className="checkout-steps__connector" /><span className="checkout-steps__active"><strong>02</strong> PAYMENT</span></div></div>
         <div className="checkout-grid">
           <div className="checkout-form">
