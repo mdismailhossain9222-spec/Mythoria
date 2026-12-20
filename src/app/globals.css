@@ -23,6 +23,11 @@
   --line: rgba(255, 255, 255, .27);
   --display: "Rajdhani", "DM Sans", sans-serif;
   --body: "DM Sans", Arial, sans-serif;
+  /* STYLE V2 type stacks – hero/display caps (Archivo Black), section
+     headings (Bricolage Grotesque 700/800), body (DM Sans), micro-labels. */
+  --font-display-caps: "Archivo Black", sans-serif;
+  --font-heading: "Bricolage Grotesque", "DM Sans", sans-serif;
+  --font-mono-micro: "DM Sans", Arial, sans-serif;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -470,6 +475,151 @@ img { display: block; }
 }
 
 /* Reachable contact controls across desktop, checkout, and the mobile header. */
+
+/* STYLE V2 */
+/* Full design-language tokens for the Arena build: type scale, chamfers,
+   focus rings, selection, scrollbars, chip variants, ghost numerals, hairlines. */
+
+:root {
+  /* Type scale (fluid, mobile-first) */
+  --type-display: clamp(2.6rem, 9vw, 7.5rem);
+  --type-heading: clamp(1.75rem, 5vw, 3.25rem);
+  --type-title: clamp(1.375rem, 3vw, 2rem);
+  --type-body: 1rem;
+  --type-small: 0.875rem;
+  --type-micro: 0.6875rem;
+  --line-height-tight: 0.9;
+  --line-height-body: 1.6;
+  /* Radius – chamfered hard corners */
+  --radius: 2px;
+  /* Focus ring */
+  --focus: 3px solid var(--blue-light);
+  /* Selection */
+  --selection-bg: var(--red);
+  --selection-fg: var(--paper);
+}
+
+/* Chamfer utilities (clip-path cut corners). */
+.chamfer {
+  clip-path: polygon(0 10%, 90% 0, 100% 10%, 100% 90%, 90% 100%, 10% 100%, 0 90%);
+}
+.chamfer-sm {
+  clip-path: polygon(0 25%, 75% 0, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0 75%);
+}
+
+/* Focus-visible rings in cobalt-light (matches reference focus language). */
+:focus-visible {
+  outline: var(--focus);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+/* Selection color: crimson background, paper text. */
+::selection {
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+}
+
+/* Brand scrollbars (WebKit + Firefox). */
+html {
+  scrollbar-color: var(--red-light) var(--blue-deep);
+  scrollbar-width: thin;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--blue-deep);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--red);
+  border: 2px solid var(--blue-deep);
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--red-light);
+}
+
+/* Chip variants. */
+.chip {
+  display: inline-block;
+  padding: 0.25rem 0.5rem;
+  font-family: var(--display);
+  font-size: var(--type-micro);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  border-radius: var(--radius);
+  white-space: nowrap;
+}
+.chip--ink {
+  background: var(--ink);
+  color: var(--paper);
+}
+.chip--paper {
+  background: var(--paper);
+  color: var(--ink);
+}
+.chip--red {
+  background: var(--red);
+  color: var(--paper);
+}
+.chip--blue {
+  background: var(--blue);
+  color: var(--paper);
+}
+
+/* Ghost outline numeral. */
+.ghost-numeral {
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 0.8;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--paper);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Hairline divider. */
+.hairline {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0;
+  padding: 0;
+}
+
+/* Reference-style display caps utility. */
+.display-caps {
+  font-family: var(--font-display-caps);
+  text-transform: uppercase;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+/* Reference-style heading utility (Bricolage Grotesque). */
+.utility-heading {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+
+/* Utility: ৳ currency chips (dark-ink) for prices. */
+.currency-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--display);
+  font-weight: 700;
+  border-radius: var(--radius);
+  white-space: nowrap;
+}
+/* End STYLE V2 */
 .mobile-contact-nav { border-top: 1px solid rgba(255,255,255,.2); background: var(--red-deep); }
 .mobile-contact-nav__inner { display: grid; grid-template-columns: 44px 44px minmax(0,1fr) 44px; align-items: center; gap: 5px; min-height: 49px; }
 .mobile-contact-nav a { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 44px; font-family: var(--display); font-size: 15px; font-weight: 700; letter-spacing: .03em; }
