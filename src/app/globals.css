@@ -619,6 +619,33 @@ html {
   border-radius: var(--radius);
   white-space: nowrap;
 }
+
+
+/* COD / Cash on Delivery note */
+.cod-note {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 18px 19px;
+  border: 1px solid var(--line);
+  background: var(--blue-deep);
+}
+.cod-note svg {
+  flex: 0 0 21px;
+}
+.cod-note p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, .9);
+}
+.cod-note strong {
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: .04em;
+  color: var(--paper);
+}
+
 /* End STYLE V2 */
 .mobile-contact-nav { border-top: 1px solid rgba(255,255,255,.2); background: var(--red-deep); }
 .mobile-contact-nav__inner { display: grid; grid-template-columns: 44px 44px minmax(0,1fr) 44px; align-items: center; gap: 5px; min-height: 49px; }

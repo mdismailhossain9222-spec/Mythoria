@@ -108,8 +108,10 @@ export function validateCustomer(customer: Customer): FieldErrors {
   return errors;
 }
 
-export function validatePayment(details: PaymentDetails): PaymentErrors {
+export function validatePayment(details: PaymentDetails, paymentMethod?: PaymentMethodId): PaymentErrors {
   const errors: PaymentErrors = {};
+  // Cash on delivery needs no sender wallet or transaction ID.
+  if (paymentMethod === "cod") return errors;
   if (!/^01[3-9]\d{8}$/.test(normalizePhone(details.senderWallet))) {
     errors.senderWallet = "Enter a valid 11-digit Bangladesh sender wallet number.";
   }
@@ -136,6 +138,6 @@ export type OrderReceipt = {
   totalBdt: number;
   paymentMethod: PaymentMethodId;
   paymentDetails: PaymentDetails;
-  status: "payment_pending_verification";
+  status: "payment_pending_verification" | "cod_pending";
   customer: Customer;
 };

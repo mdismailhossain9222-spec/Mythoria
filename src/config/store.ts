@@ -55,11 +55,13 @@ export function whatsappHref(message: string = contact.whatsappMessage): string 
   return `${contact.whatsapp}?text=${encodeURIComponent(message)}`;
 }
 
-// Manual payment only. Both receive numbers are explicitly editable here.
-// A submitted payment is PENDING VERIFICATION, never automatically marked paid.
+// Manual transfers are verified over WhatsApp. COD is paid to the courier
+// on delivery. Both submission paths are PENDING until the owner checks them.
+// A submitted payment is never automatically marked paid.
 export const paymentMethods = [
   { id: "bkash", label: "bKash", description: "Send Money · manual verification", initials: "b", receiveNumber: "01862275534" },
   { id: "nagad", label: "Nagad", description: "Send Money · manual verification", initials: "N", receiveNumber: "01862275534" },
+  { id: "cod", label: "Cash on Delivery", description: "Pay cash to the courier on delivery", initials: "C", receiveNumber: "" },
 ] as const;
 
 export type PaymentMethodId = (typeof paymentMethods)[number]["id"];

@@ -56,17 +56,21 @@ export async function POST(request: Request) {
     note: typeof rawCustomer.note === "string" ? rawCustomer.note.trim() : "",
   };
   if (Object.keys(validateCustomer(customer)).length) return badRequest("Please check your delivery details and try again.");
-  if (!isPaymentMethod(payload.paymentMethod)) return badRequest("Choose bKash or Nagad to continue.");
+  if (!isPaymentMethod(payload.paymentMethod)) return badRequest("Choose a payment method to continue.");
 
-  if (!payload.paymentDetails || typeof payload.paymentDetails !== "object" || Array.isArray(payload.paymentDetails)) {
+  const isCod = payload.paymentMethod === "cod";
+  // COD is paid to the courier on delivery: no wallet or TrxID required.
+  if (!isCod && (!payload.paymentDetails || typeof payload.paymentDetails !== "object" || Array.isArray(payload.paymentDetails))) {
     return badRequest("Enter your sender wallet number and transaction ID.");
   }
-  const rawPayment = payload.paymentDetails as Record<string, unknown>;
+  const rawPayment = (!isCod && payload.paymentDetails && typeof payload.paymentDetails === "object" && !Array.isArray(payload.paymentDetails))
+    ? payload.paymentDetails as Record<string, unknown>
+    : {};
   const paymentDetails: PaymentDetails = {
     senderWallet: typeof rawPayment.senderWallet === "string" ? rawPayment.senderWallet.trim() : "",
     trxId: typeof rawPayment.trxId === "string" ? rawPayment.trxId.trim() : "",
   };
-  if (Object.keys(validatePayment(paymentDetails)).length) return badRequest("Check your sender wallet number and transaction ID.");
+  if (Object.keys(validatePayment(paymentDetails, payload.paymentMethod)).length) return badRequest("Check your sender wallet number and transaction ID.");
   paymentDetails.senderWallet = normalizePhone(paymentDetails.senderWallet);
   paymentDetails.trxId = paymentDetails.trxId.toUpperCase();
   customer.phone = normalizePhone(customer.phone);
@@ -75,6 +79,7 @@ export async function POST(request: Request) {
   const deliveryFeeBdt = delivery.feeBdt;
   const totalBdt = subtotalBdt + deliveryFeeBdt;
   const orderId = `MYT-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
+  const status = isCod ? "cod_pending" : "payment_pending_verification";
 
   try {
     const [saved] = await db.insert(orders).values({
@@ -90,8 +95,8 @@ export async function POST(request: Request) {
       totalBdt,
       paymentMethod: payload.paymentMethod,
       senderWallet: paymentDetails.senderWallet,
-      transactionId: paymentDetails.trxId,
-      status: "payment_pending_verification",
+      transactionId: isCod ? "" : paymentDetails.trxId,
+      status,
     }).returning({ createdAt: orders.createdAt });
 
     const receipt: OrderReceipt = {
@@ -103,7 +108,7 @@ export async function POST(request: Request) {
       totalBdt,
       paymentMethod: payload.paymentMethod,
       paymentDetails,
-      status: "payment_pending_verification",
+      status: status as "payment_pending_verification" | "cod_pending",
       customer,
     };
     return Response.json(receipt, { status: 201, headers: { "Cache-Control": "no-store" } });
