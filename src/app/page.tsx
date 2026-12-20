@@ -7,6 +7,8 @@ import { ArrowDown, ArrowRight, ArrowUpRight, CheckIcon } from "@/components/Ico
 import { BrandLogo } from "@/components/BrandLogo";
 import { MaskArt } from "@/components/art";
 import { Marquee } from "@/components/Marquee";
+import { PriceBlock } from "@/components/PriceBlock";
+import { Reveal } from "@/components/Reveal";
 import { HomeMobileBar, SiteFooter, SiteHeader } from "@/components/SiteChrome";
 
 export const metadata: Metadata = {
@@ -75,7 +77,7 @@ export default function HomePage() {
         <div className="hero__copy">
           <div className="hero__copy-inner">
             <div className="eyebrow hero__eyebrow"><span className="diamond-mark" aria-hidden="true" /> COLLECT YOUR UNIVERSE. <span className="eyebrow-line" /> DROP 001</div>
-            <h1 id="hero-title">THE FACE<br />OF A<br /><span>LEGEND.</span></h1>
+            <h1 id="hero-title"><span className="hero__line">THE FACE</span><br /><span className="hero__line">OF A</span><br /><span className="hero__line"><span>LEGEND.</span></span></h1>
             <p className="hero__intro">Spider-Man. Doctor Doom.<br />Two icons. One collector&apos;s instinct.</p>
             <div className="hero__actions">
               <Link href="/order" className="button button--white">ORDER NOW <ArrowUpRight size={20} /></Link>
@@ -102,30 +104,29 @@ export default function HomePage() {
 
       <Marquee />
 
-      <section className="collection-section" id="collection" aria-labelledby="collection-title">
+      <Reveal stagger={0}><section className="collection-section" id="collection" aria-labelledby="collection-title">
         <div className="shell">
           <div className="section-heading collection-heading"><div><div className="eyebrow"><span className="diamond-mark" aria-hidden="true" /> 01 / THE COLLECTION</div><h2 id="collection-title">TWO ICONS.<br /><span>YOUR CALL.</span></h2></div><p>No extras. No noise. Just two unmistakable faces, waiting to become part of your world.</p></div>
           <div className="product-grid">
             {products.map((product) => <article key={product.id} className={`product-card product-card--${product.artDirection}`}>
               <div className="product-card__head"><span>{product.editionLabel}</span><span className="product-card__availability"><span className="availability-dot" /> {product.inStock ? "AVAILABLE" : "UNAVAILABLE"}</span></div>
-              <div className="product-card__visual"><div className="product-card__halo" aria-hidden="true" /><div className="product-card__art"><MaskArt product={product.id} view="front" /></div><span className="product-card__visual-index ghost-numeral" aria-hidden="true">{product.id === "spider-man-mask" ? "01" : "02"}</span></div>
-              <div className="product-card__content"><div className="product-card__title-row"><h3>{product.name}</h3><strong><span className="currency-chip">{formatBdt(product.priceBdt)}</span></strong></div><p>{product.description}</p><Link href={`/product/${product.id}`} className="product-card__link" aria-label={`View ${product.name}`}><span>VIEW MASK</span><ArrowUpRight size={23} /></Link><Link href={`/order?product=${product.id}`} className="product-card__cta">ORDER THIS MASK <ArrowRight size={18} /></Link></div>
+              <Link href={`/product/${product.id}`} className="product-card__media-link" aria-label={`View ${product.name}`}><div className="product-card__visual"><div className="product-card__halo" aria-hidden="true" /><div className="product-card__art"><MaskArt product={product.id} view="front" /></div><span className="product-card__visual-index ghost-numeral" aria-hidden="true">{product.id === "spider-man-mask" ? "01" : "02"}</span></div><div className="product-card__content"><div className="product-card__title-row"><h3>{product.name}</h3><PriceBlock productId={product.id} priceBdt={product.priceBdt} compareAtPrice={product.compareAtPrice!} /></div><p>{product.description}</p></div></Link><Link href={`/order?product=${product.id}`} className="product-card__cta">ORDER THIS MASK <ArrowRight size={18} /></Link>
             </article>)}
           </div>
           <p className="collection-footnote"><span className="diamond-mark" aria-hidden="true" /> PRICES SHOWN IN BDT. DELIVERY AND YOUR COMPLETE TOTAL ARE VISIBLE BEFORE SUBMISSION.</p>
         </div>
-      </section>
+      </section></Reveal>
 
-      <section className="story-section" id="story" aria-labelledby="story-title"><div className="shell story-layout">
+      <Reveal stagger={80}><section className="story-section" id="story" aria-labelledby="story-title"><div className="shell story-layout">
         <div className="story-display"><div className="eyebrow"><span className="diamond-mark" aria-hidden="true" /> 02 / THE FEELING</div><h2 id="story-title">FOR THE<br /><span>STORIES</span><br />THAT STAY.</h2><div className="story-display__rule" /><p>NOT FOR THE SIDELINES. NOT FOR THE ORDINARY.</p></div>
         <div className="story-content"><span className="story-content__asterisk" aria-hidden="true">✳</span><p className="story-content__lead">Some characters don&apos;t end when the screen goes dark.</p><p>They live on your shelf. In the details you notice. In the worlds you choose to keep close. That&apos;s the feeling behind MYTHORIA — collectible faces with character you can see from across the room.</p><div className="story-points"><div><span>01</span><strong>THE SILHOUETTE</strong><p>Designed to make an impression before you see the details.</p></div><div><span>02</span><strong>THE DETAILS</strong><p>From graphic web lines to the angles of an armored face.</p></div><div><span>03</span><strong>THE COLLECTION</strong><p>Choose your icon. Give it a place in your universe.</p></div></div></div>
-      </div></section>
+      </div></section></Reveal>
 
-      <section className="steps-section" id="how-it-works" aria-labelledby="steps-title"><div className="shell"><div className="steps-heading"><div className="eyebrow"><span className="diamond-mark" aria-hidden="true" /> 03 / THE PROCESS</div><h2 id="steps-title">SIMPLE BY<br /><span>DESIGN.</span></h2><p>A few good decisions between you and the collection.</p></div><div className="steps-grid"><div className="step"><span className="step__number">01</span><div className="step__line" /><h3>PICK YOUR ICON</h3><p>Choose Spider-Man, Doctor Doom, or make room for both.</p></div><div className="step"><span className="step__number">02</span><div className="step__line" /><h3>MAKE IT YOURS</h3><p>Set quantities and tell us where your order should go.</p></div><div className="step"><span className="step__number">03</span><div className="step__line" /><h3>SEE THE FULL PICTURE</h3><p>Review the complete total and submit your transfer for verification.</p></div></div><Link href="/order" className="text-link text-link--light steps-link">BUILD YOUR ORDER <ArrowRight size={19} /></Link></div></section>
+      <Reveal stagger={160}><section className="steps-section" id="how-it-works" aria-labelledby="steps-title"><div className="shell"><div className="steps-heading"><div className="eyebrow"><span className="diamond-mark" aria-hidden="true" /> 03 / THE PROCESS</div><h2 id="steps-title">SIMPLE BY<br /><span>DESIGN.</span></h2><p>A few good decisions between you and the collection.</p></div><div className="steps-grid"><div className="step"><span className="step__number">01</span><div className="step__line" /><h3>PICK YOUR ICON</h3><p>Choose Spider-Man, Doctor Doom, or make room for both.</p></div><div className="step"><span className="step__number">02</span><div className="step__line" /><h3>MAKE IT YOURS</h3><p>Set quantities and tell us where your order should go.</p></div><div className="step"><span className="step__number">03</span><div className="step__line" /><h3>SEE THE FULL PICTURE</h3><p>Review the complete total and submit your transfer for verification.</p></div></div><Link href="/order" className="text-link text-link--light steps-link">BUILD YOUR ORDER <ArrowRight size={19} /></Link></div></section></Reveal>
 
-      <section className="faq-section" id="faq" aria-labelledby="faq-title"><div className="shell faq-layout"><div className="faq-heading"><div className="eyebrow"><span className="diamond-mark" aria-hidden="true" /> 04 / GOOD TO KNOW</div><h2 id="faq-title">THE<br />DETAILS.</h2><p>Everything you need before making your move.</p></div><div className="faq-list">{faq.map((item, index) => <details key={item.question} className="faq-item"><summary><span className="faq-item__index">{String(index + 1).padStart(2, "0")}</span><span>{item.question}</span><span className="faq-item__plus" aria-hidden="true">+</span></summary><p>{item.answer}</p></details>)}</div></div></section>
+      <Reveal stagger={240}><section className="faq-section" id="faq" aria-labelledby="faq-title"><div className="shell faq-layout"><div className="faq-heading"><div className="eyebrow"><span className="diamond-mark" aria-hidden="true" /> 04 / GOOD TO KNOW</div><h2 id="faq-title">THE<br />DETAILS.</h2><p>Everything you need before making your move.</p></div><div className="faq-list">{faq.map((item, index) => <details key={item.question} className="faq-item"><summary><span className="faq-item__index">{String(index + 1).padStart(2, "0")}</span><span>{item.question}</span><span className="faq-item__plus" aria-hidden="true">+</span></summary><p>{item.answer}</p></details>)}</div></div></section></Reveal>
 
-      <section className="final-cta" aria-labelledby="final-title"><div className="shell final-cta__inner"><div><div className="eyebrow"><CheckIcon size={16} /> THE COLLECTION IS WAITING</div><h2 id="final-title">YOUR UNIVERSE<br /><span>STARTS HERE.</span></h2></div><Link href="/order" className="button button--white final-cta__button">ORDER NOW <ArrowUpRight size={22} /></Link></div><BrandLogo variant="emblem" className="final-cta__watermark" decorative /></section>
+      <Reveal stagger={320}><section className="final-cta" aria-labelledby="final-title"><div className="shell final-cta__inner"><div><div className="eyebrow"><CheckIcon size={16} /> THE COLLECTION IS WAITING</div><h2 id="final-title">YOUR UNIVERSE<br /><span>STARTS HERE.</span></h2></div><Link href="/order" className="button button--white final-cta__button">ORDER NOW <ArrowUpRight size={22} /></Link></div><BrandLogo variant="emblem" className="final-cta__watermark" decorative /></section></Reveal>
     </main>
     <SiteFooter />
     <HomeMobileBar />

@@ -620,6 +620,24 @@ html {
   white-space: nowrap;
 }
 
+/* Price block: MRP + offer chip + SAVE chip (home cards + product page). */
+.price-block { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.price-block__mrp { font-family: var(--display); font-size: 13px; font-weight: 400; color: rgba(255,255,255,.55); letter-spacing: .02em; }
+.price-block__strike { text-decoration: line-through; }
+.price-block__offer { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; background: var(--ink); color: var(--paper); font-family: var(--display); font-weight: 600; font-size: 17px; letter-spacing: .02em; border-radius: var(--radius); white-space: nowrap; }
+.price-block__save { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--red-light); color: var(--red-light); font-family: var(--display); font-weight: 700; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; border-radius: var(--radius); white-space: nowrap; }
+.price-block__label { display: block; font-family: var(--display); font-size: 10px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--red-light); margin-bottom: 2px; }
+
+/* Clickable product media link on home cards. */
+.product-card__media-link { cursor: pointer; display: block; transition: transform .2s ease, outline-offset .2s ease; }
+.product-card__media-link:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; outline-radius: 2px; }
+@media (hover:hover) {
+  .product-card__media-link:hover { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-card__media-link:hover { transform: none; }
+}
+
 
 /* COD / Cash on Delivery note */
 .cod-note {
@@ -892,4 +910,239 @@ html {
   .signal-strip { overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
   .signal-strip__track { animation: none !important; transform: none !important; will-change: auto; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* ============ MOTION V1 ============ */
+/* Hero entrance: headline lines rise from overflow-hidden wrappers (stagger .06/.14/.22s),
+   hero photo scale 1.05→1 over 1.2s, seam scaleX 0→1. Content stays visible if JS fails:
+   .rv is only hidden after JS adds .motion-ready to <html>. */
+.motion-ready .rv { opacity: 0; }
+.motion-ready .rv--shown { opacity: 1; transition: opacity .6s ease; }
+.rv { opacity: 1; } /* fallback: visible without JS */
+
+.hero__copy-inner { overflow: hidden; }
+.hero__line { display: inline-block; transform: translateY(1.1em); }
+.motion-ready .hero__line { transform: none; transition: transform .7s ease cubic-bezier(.2, .9, .25, 1); }
+.motion-ready .hero__line:nth-child(1) { transition-delay: .06s; }
+.motion-ready .hero__line:nth-child(2) { transition-delay: .14s; }
+.motion-ready .hero__line:nth-child(3) { transition-delay: .22s; }
+
+.motion-ready .hero__visual img { animation: heroPhotoScale 1.2s ease forwards; }
+.motion-ready .hero__seam-line { transform: scaleX(0); transform-origin: left; animation: heroSeam 1.2s ease forwards; }
+
+@keyframes heroPhotoScale { from { transform: scale(1.05); } to { transform: scale(1); } }
+@keyframes heroSeam { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* Hover lifts only on hover-capable devices. */
+@media (hover:hover) {
+  .product-card__media-link:focus-visible, .product-card__media-link:hover { outline: 2px solid var(--paper); outline-offset: 2px; }
+}
+
+/* Stagger delays for Reveal-wrapped sections. */
+.rv--shown.stagger-0 { transition-delay: 0s; }
+.rv--shown.stagger-80 { transition-delay: 80ms; }
+.rv--shown.stagger-160 { transition-delay: 160ms; }
+.rv--shown.stagger-240 { transition-delay: 240ms; }
+.rv--shown.stagger-320 { transition-delay: 320ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-ready .rv { opacity: 1 !important; }
+  .motion-ready .rv--shown { opacity: 1 !important; transition: none !important; }
+  .motion-ready .hero__line { transform: none !important; transition: none !important; }
+  .motion-ready .hero__visual img { animation: none !important; }
+  .motion-ready .hero__seam-line { transform: scaleX(1) !important; animation: none !important; }
+}
+
+/* ============ MOBILE V1 ============ */
+/* Global overflow guard — no element wider than viewport at 360–480px. */
+html { overflow-x: clip; }
+body { overflow-x: hidden; }
+
+/* Top micro-bar: single line at 360px, hide right tagline ≤480px. */
+@media (max-width: 480px) {
+  .announcement__inner { gap: 6px; font-size: 10px; }
+  .announcement__desktop { display: none !important; }
+  .announcement__mobile { display: inline !important; }
+}
+
+/* Navbar ≤820px: hamburger toggle + slide-down panel. */
+.header-nav { position: absolute; top: 100%; left: 0; right: 0; background: var(--red-deep); flex-direction: column; align-items: stretch; padding: 16px 20px 20px; gap: 0; display: none; border-top: 1px solid rgba(255,255,255,.23); }
+.header-nav a { display: block; min-height: 52px; padding: 12px 20px; font-size: 16px; border-bottom: 1px solid rgba(255,255,255,.12); }
+.header-nav--open { display: flex !important; }
+.nav-toggle { display: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--paper); cursor: pointer; }
+.nav-toggle svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; }
+.nav-toggle[aria-expanded="true"] .nav-toggle__close { display: block; }
+.nav-toggle[aria-expanded="false"] .nav-toggle__open { display: block; }
+.nav-toggle__open, .nav-toggle__close { display: none; }
+@media (max-width: 820px) {
+  .nav-toggle { display: inline-flex; }
+  .header-logo { width: 120px; }
+  .site-header__inner { min-height: 60px; gap: 10px; }
+}
+
+/* Hero ≤820px: stack content above visual, clamp heading, tighter visual height. */
+@media (max-width: 820px) {
+  .hero { display: block; min-height: auto; }
+  .hero__copy { padding: 28px 16px 10px; }
+  .hero__copy-inner { max-width: none; margin-inline: 0; }
+  .hero__eyebrow { white-space: normal; font-size: 11px; }
+  .hero h1 { margin: 14px 0 10px; font-size: clamp(2.1rem, 11vw, 4.2rem); line-height: .95; }
+  .hero__intro { font-size: 15px; line-height: 1.5; }
+  .hero__actions { margin-top: 18px; gap: 8px 12px; }
+  .hero__actions .button { min-width: auto; flex: 1 1 48%; }
+  .hero__visual { height: clamp(230px, 64vw, 426px); }
+  .hero__visual img { width: 100%; height: 100%; object-fit: cover; }
+  .hero__seam { display: none; }
+  .hero__edge-text { display: none; }
+  .hero__edition { margin-top: 24px; gap: 6px; font-size: 11px; }
+  .hero__edition-divider { width: 12px; }
+}
+
+/* Hero visual image clip on mobile to prevent horizontal overflow. */
+@media (max-width: 480px) {
+  .hero__visual { overflow: hidden; }
+  .hero__visual img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .hero__visual::before { display: none; }
+}
+
+/* Collection cards ≤820px: single column, price row wraps, full-width bars. */
+@media (max-width: 820px) {
+  .collection-section { padding: 44px 0 52px; }
+  .product-grid { grid-template-columns: 1fr; gap: 16px; }
+  .product-card__content { min-height: auto; padding: 18px 18px 0; }
+  .product-card__title-row { flex-direction: column; align-items: start; gap: 8px; }
+  .product-card__title-row h3 { font-size: clamp(24px, 7vw, 30px); }
+  .price-block { margin-top: 6px; }
+  .product-card__content > p { margin: 8px 0 16px; font-size: 13px; }
+  .product-card__link { min-height: 48px; font-size: 15px; padding: 0 16px; margin-inline: -18px; }
+  .product-card__cta { min-height: 48px; font-size: 15px; padding: 0 16px; margin-top: 10px; }
+  .product-card__visual { height: clamp(260px, 78vw, 340px); }
+  .ghost-numeral { font-size: 120px; bottom: -24px; left: -12px; }
+}
+
+/* Product page mobile. */
+@media (max-width: 767px) {
+  .product-hero { gap: 18px; }
+  .product-stage { min-height: clamp(240px, 60vw, 320px); }
+  .product-thumbs { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .product-info h1 { font-size: clamp(1.75rem, 9vw, 2.6rem); }
+  .product-info__price { gap: 10px; }
+  .product-specs dl > div { grid-template-columns: 90px minmax(0,1fr); }
+  .product-specs dt { font-size: 11px; }
+  .product-specs dd { font-size: 13px; }
+  .product-add__cta { min-height: 44px; padding: 10px 16px; font-size: 16px; }
+  .product-mobile-cta .button { min-height: 44px; }
+  .product-stage__zoom { min-height: 44px; padding: 8px 14px; font-size: 14px; }
+  .product-thumb { min-height: 44px; padding: 8px; }
+}
+
+/* Order form mobile: single column, 16px inputs, 44px min height. */
+@media (max-width: 600px) {
+  .form-grid { grid-template-columns: 1fr; gap: 16px; margin-top: 18px; }
+  .field input, .field select, .field textarea { min-height: 44px; font-size: 16px; padding: 10px 12px; }
+  .field textarea { min-height: 88px; }
+  .checkout-panel { padding: 18px 16px 20px; margin-bottom: 14px; }
+  .panel-heading { padding-bottom: 14px; }
+  .panel-heading h2 { font-size: 22px; }
+  .order-product { grid-template-columns: 72px minmax(0,1fr); gap: 9px; padding: 7px; }
+  .order-product__art-wrap { min-height: 120px; }
+  .order-product__art { width: 100%; }
+  .order-product h3 { font-size: 18px; }
+  .order-product__price { font-size: 18px; }
+  .select-mask { min-height: 44px; font-size: 11px; padding: 0 8px; }
+  .quantity-stepper button { width: 44px; height: 44px; }
+  .delivery-note { padding: 14px 16px; gap: 10px; }
+  .delivery-note__icon { width: 28px; height: 28px; }
+  .delivery-note strong { font-size: 14px; }
+  .delivery-note p { font-size: 12px; }
+  .support-links { padding: 14px 16px; }
+  .support-links__actions a { min-height: 44px; padding: 6px 10px; font-size: 13px; }
+  .summary-panel { padding: 18px 16px 20px; }
+  .summary-panel__header h2 { font-size: 30px; }
+  .summary-item__thumb { width: 38px; height: 46px; }
+  .summary-item__thumb img { width: 38px; height: 46px; }
+  .summary-item__name strong { font-size: 15px; }
+  .summary-item__price { font-size: 16px; }
+  .price-breakdown strong { font-size: 16px; }
+  .price-breakdown__total strong { font-size: 26px; }
+  .summary-panel__cta { font-size: 15px; }
+  .checkout-mobile-bar { min-height: 68px; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .checkout-mobile-bar > div strong { font-size: 24px; }
+  .checkout-mobile-bar__button { min-height: 44px; padding: 0 10px; font-size: 14px; }
+}
+
+/* Receipt mobile. */
+@media (max-width: 480px) {
+  .receipt__paper { width: 100%; padding: 20px 16px 18px; margin: 0 12px; }
+  .receipt__mask { width: min(70%, 260px); }
+  .receipt__lines li { font-size: 13px; padding: 8px 0; }
+  .receipt__totals { font-size: 12px; }
+  .receipt__total { font-size: 17px; }
+  .receipt__stamp { top: 18px; right: 14px; padding: 6px 10px; font-size: 9px; }
+  .receipt__stamp strong { font-size: 15px; }
+  .receipt__actions { gap: 10px 16px; margin-top: 18px; }
+  .receipt__print { min-height: 42px; padding: 6px 10px; font-size: 13px; }
+}
+
+/* FAQ mobile: full width, 44px min height, answers wrap. */
+@media (max-width: 820px) {
+  .faq-item summary { min-height: 48px; padding: 12px 0; font-size: 18px; }
+  .faq-item > p { margin-right: 16px; font-size: 13px; }
+  .faq-layout { gap: 6%; }
+}
+
+/* Craft + steps mobile: 1 column ≤560px. */
+@media (max-width: 560px) {
+  .steps-grid { grid-template-columns: 1fr; }
+  .step__number { font-size: 60px; }
+  .story-points > div { grid-template-columns: 24px 1fr; gap: 2px 10px; padding: 12px 0 13px; }
+  .step__number { font-size: 55px; }
+}
+
+/* Footer mobile: stack columns, chips wrap, readable microcopy. */
+@media (max-width: 767px) {
+  .site-footer { padding: 44px 0 22px; }
+  .footer-top { grid-template-columns: 1fr; gap: 30px; padding-bottom: 36px; }
+  .footer-brand > p { font-size: 12px; }
+  .footer-nav { gap: 8px; }
+  .footer-nav a { min-height: 44px; font-size: 15px; }
+  .footer-aside { align-items: center; text-align: center; }
+  .footer-phone, .footer-whatsapp { justify-content: center; font-size: 16px; }
+  .footer-socials { justify-content: center; margin-top: 12px; }
+  .footer-accepts { justify-content: center; gap: 6px; flex-wrap: wrap; }
+  .footer-accepts .chip { font-size: 10px; padding: 4px 8px; min-height: 36px; display: inline-flex; align-items: center; }
+  .footer-bottom { flex-direction: column; align-items: center; gap: 10px; font-size: 11px; text-align: center; }
+  .footer-bottom a { font-size: 11px; }
+}
+
+/* Typography mobile: body ≥15px, micro-labels ≥10px. */
+@media (max-width: 480px) {
+  body { font-size: 15px; }
+  .product-card__content > p { font-size: 13px; }
+  .eyebrow, .overline { font-size: 11px; }
+}
+
+/* Touch polish. */
+button, input, select, textarea, a { -webkit-tap-highlight-color: transparent; }
+a, button { touch-action: manipulation; }
+
+/* Ensure interactive controls ≥44×44px on mobile. */
+@media (max-width: 820px) {
+  .text-link, .button { min-height: 44px; }
+  .footer-bottom a { min-height: 44px; display: inline-block; }
+  .header-nav a { min-height: 44px; padding: 12px 16px; font-size: 16px; }
+  .header-nav a, .mobile-contact-nav a, .mobile-contact-nav__phone { min-height: 44px; }
+  .brand-link { min-height: 44px; }
+  .header-logo { width: auto; height: 32px; width: 120px; }
+  .footer-nav a { min-height: 44px; font-size: 15px; padding: 6px 0; }
+  .support-links__actions a { min-height: 44px; }
+  .footer-bottom a { min-height: 44px; padding: 6px 0; }
+  /* Header CTA link (ORDER NOW) — ensure 44px */
+  .header-nav--mobile--cta a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 0; font-size: 15px; }
+  /* Breadcrumb links on product page — ensure 44px */
+  .breadcrumb a { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 0; }
+  /* Signal strip: it's a marquee — the inner track is intentionally scrollable
+     inside an overflow:hidden parent, so it is NOT page overflow. */
+  .signal-strip { overflow: hidden; }
+  .signal-strip__track { width: max-content; }
 }

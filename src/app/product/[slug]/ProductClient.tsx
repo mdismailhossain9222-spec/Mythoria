@@ -7,6 +7,7 @@ import { delivery, fulfillment, products, store, productSpecs, type ProductId } 
 import { formatBdt, getTotals, ORDER_STORAGE_KEY, sanitizeDraft, type OrderDraft } from "@/lib/order";
 import { ArrowLeft, ArrowRight, CheckIcon, MinusIcon, PlusIcon } from "@/components/Icons";
 import { MaskArt, MASK_VIEWS, type MaskArtView } from "@/components/art";
+import { PriceBlock } from "@/components/PriceBlock";
 
 const VIEWS: readonly MaskArtView[] = MASK_VIEWS;
 
@@ -106,7 +107,7 @@ export default function ProductClient({ product, hasVideo }: ProductPageProps) {
           <div className="product-info">
             <div className="eyebrow"><span className="diamond-mark" aria-hidden="true" /> {product.editionLabel}</div>
             <h1 id="product-title">{product.name}</h1>
-            <p className="product-info__price"><span className="currency-chip">{formatBdt(product.priceBdt)}</span><span className="product-info__delivery">+ {formatBdt(deliveryFee)} delivery</span></p>
+            <PriceBlock productId={product.id} priceBdt={product.priceBdt} compareAtPrice={product.compareAtPrice!} aboveLabel={<span className="price-block__label">ONGOING OFFER</span>} />
             <p className="product-info__description">{product.description}</p>
 
             <div className="product-specs">

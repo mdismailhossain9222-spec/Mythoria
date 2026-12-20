@@ -11,6 +11,7 @@ export const products = [
     id: "spider-man-mask",
     name: "Spider-Man Mask",
     priceBdt: 2999,
+    compareAtPrice: 4999,
     inStock: true, // Verify inventory before accepting live orders.
     imageBase: "/assets/products/spider-man-mask",
     imageAlt: "Original red-and-cobalt web-patterned collectible mask with luminous white eye lenses",
@@ -23,6 +24,7 @@ export const products = [
     id: "doctor-doom-mask",
     name: "Doctor Doom Mask",
     priceBdt: 450,
+    compareAtPrice: 1200,
     inStock: true, // Verify inventory before accepting live orders.
     imageBase: "/assets/products/doctor-doom-mask",
     imageAlt: "Original burnished silver armored collectible mask framed by a deep-blue hood",

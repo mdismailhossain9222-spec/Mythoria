@@ -1,16 +1,34 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { contact, whatsappHref } from "@/config/store";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ArrowUpRight, InstagramIcon, PhoneIcon, TikTokIcon, WhatsAppIcon } from "@/components/Icons";
 
+const HAMBURGER = (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
+);
+const CLOSE = (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+);
+
 export function SiteHeader() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    function onKey(event: KeyboardEvent) { if (event.key === "Escape") setOpen(false); }
+    document.addEventListener("keydown", onKey as unknown as EventListener);
+    return () => document.removeEventListener("keydown", onKey as unknown as EventListener);
+  }, [open]);
   return <header className="site-header">
     <div className="site-header__inner shell">
       <Link href="/" className="brand-link" aria-label="MYTHORIA — home"><BrandLogo className="header-logo" /></Link>
-      <nav className="header-nav" aria-label="Main navigation">
-        <Link href="/#collection">The collection</Link>
-        <Link href="/#story">Our world</Link>
-        <Link href="/#faq">FAQ</Link>
+      <button type="button" className="nav-toggle" aria-expanded={open} aria-label="Main menu" onClick={() => setOpen((p) => !p)}>{open ? CLOSE : HAMBURGER}</button>
+      <nav className={`header-nav ${open ? "header-nav--open" : ""}`} aria-label="Main navigation">
+        <Link href="/#collection" onClick={() => setOpen(false)}>The collection</Link>
+        <Link href="/#story" onClick={() => setOpen(false)}>Our world</Link>
+        <Link href="/#faq" onClick={() => setOpen(false)}>FAQ</Link>
       </nav>
       <div className="header-nav--mobile--cta">
         <Link href="/order">ORDER NOW <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7}><path d="M5 19 19 5M7 5h12v12"/></svg></Link>
