@@ -12,7 +12,9 @@ export function SiteHeader() {
         <Link href="/#story">Our world</Link>
         <Link href="/#faq">FAQ</Link>
       </nav>
-      <Link className="header-cta" href="/order">Order now <ArrowUpRight size={16} /></Link>
+      <div className="header-nav--mobile--cta">
+        <Link href="/order">ORDER NOW <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7}><path d="M5 19 19 5M7 5h12v12"/></svg></Link>
+      </div>
     </div>
     <nav className="mobile-contact-nav" aria-label="Social and contact links">
       <div className="shell mobile-contact-nav__inner">

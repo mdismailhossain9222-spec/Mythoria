@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { products, delivery, store, contact } from "@/config/store";
 import { formatBdt } from "@/lib/order";
 import { ArrowDown, ArrowRight, ArrowUpRight, CheckIcon } from "@/components/Icons";
@@ -84,9 +85,17 @@ export default function HomePage() {
           </div>
         </div>
         <div className="hero__visual" aria-label="Spider-Man and Doctor Doom collectible mask artwork">
-          <div className="hero__art hero__art--spider" aria-hidden="true"><MaskArt product="spider-man-mask" view="three-quarter" /></div>
-          <div className="hero__art hero__art--doom" aria-hidden="true"><MaskArt product="doctor-doom-mask" view="three-quarter" /></div>
-          <span className="hero__grid" aria-hidden="true" />
+          <Image
+            src="/spidey.jpg"
+            alt="Spider-Man and Doctor Doom premium collectible masks"
+            fill
+            priority
+            sizes="(max-width: 768px) 100vw, 55vw"
+            style={{ objectFit: 'cover', objectPosition: 'center' }}
+          />
+          <div className="hero__seam" aria-hidden="true">
+            <span className="hero__seam-line horizontal-seam"></span>
+          </div>
         </div>
         <span className="hero__edge-text" aria-hidden="true">COLLECT YOUR UNIVERSE. — COLLECT YOUR UNIVERSE.</span>
       </section>
