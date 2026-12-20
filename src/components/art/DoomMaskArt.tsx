@@ -62,11 +62,13 @@ export function DoomMaskArt({ view = "front", className }: { view?: DoomView; cl
 }
 
 function Rivets({ cx, cy, r, count = 8 }: { cx: number; cy: number; r: number; count?: number }) {
+  // Round coordinates to a fixed precision so server and client renders match
+  // exactly (avoids React hydration mismatches from floating-point variation).
   return <g fill={PALETTE.metalRim}>
     {Array.from({ length: count }).map((_, index) => {
       const angle = (index / count) * Math.PI * 2;
-      const x = cx + Math.cos(angle) * r;
-      const y = cy + Math.sin(angle) * r;
+      const x = Number((cx + Math.cos(angle) * r).toFixed(3));
+      const y = Number((cy + Math.sin(angle) * r).toFixed(3));
       return <circle key={index} cx={x} cy={y} r="4" />;
     })}
   </g>;

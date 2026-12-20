@@ -62,6 +62,7 @@ export function SiteFooter() {
       </div>
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} MYTHORIA</span>
+        <span className="footer-accepts"><span className="overline">WE ACCEPT</span><span className="chip chip--paper">bKash</span><span className="chip chip--paper">Nagad</span><span className="chip chip--paper">Cash on Delivery</span></span>
         <span>Manual wallet payment · pending verification</span>
         <a href="#top">Back to top ↑</a>
       </div>

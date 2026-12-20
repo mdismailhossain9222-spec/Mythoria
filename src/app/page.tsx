@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
 import { products, delivery, store, contact } from "@/config/store";
 import { formatBdt } from "@/lib/order";
 import { ArrowDown, ArrowRight, ArrowUpRight, CheckIcon } from "@/components/Icons";
 import { BrandLogo } from "@/components/BrandLogo";
-import { ProductArtwork } from "@/components/ProductArtwork";
+import { MaskArt } from "@/components/art";
 import { Marquee } from "@/components/Marquee";
 import { HomeMobileBar, SiteFooter, SiteHeader } from "@/components/SiteChrome";
 
@@ -85,14 +84,9 @@ export default function HomePage() {
           </div>
         </div>
         <div className="hero__visual" aria-label="Spider-Man and Doctor Doom collectible mask artwork">
-          <Image
-            src="/spidey.jpg"
-            alt="Spider-Man and Doctor Doom premium collectible masks"
-            fill
-            priority
-            sizes="(max-width: 768px) 100vw, 50vw"
-            style={{ objectFit: 'cover', objectPosition: 'center' }}
-          />
+          <div className="hero__art hero__art--spider" aria-hidden="true"><MaskArt product="spider-man-mask" view="three-quarter" /></div>
+          <div className="hero__art hero__art--doom" aria-hidden="true"><MaskArt product="doctor-doom-mask" view="three-quarter" /></div>
+          <span className="hero__grid" aria-hidden="true" />
         </div>
         <span className="hero__edge-text" aria-hidden="true">COLLECT YOUR UNIVERSE. — COLLECT YOUR UNIVERSE.</span>
       </section>
@@ -105,8 +99,8 @@ export default function HomePage() {
           <div className="product-grid">
             {products.map((product) => <article key={product.id} className={`product-card product-card--${product.artDirection}`}>
               <div className="product-card__head"><span>{product.editionLabel}</span><span className="product-card__availability"><span className="availability-dot" /> {product.inStock ? "AVAILABLE" : "UNAVAILABLE"}</span></div>
-              <div className="product-card__visual"><div className="product-card__halo" aria-hidden="true" /><ProductArtwork imageBase={product.imageBase} alt={product.imageAlt} sizes="(max-width: 640px) 88vw, (max-width: 1100px) 46vw, 540px" className="product-card__image" /><span className="product-card__visual-index" aria-hidden="true">{product.id === "spider-man-mask" ? "01" : "02"}</span></div>
-              <div className="product-card__content"><div className="product-card__title-row"><h3>{product.name}</h3><strong>{formatBdt(product.priceBdt)}</strong></div><p>{product.description}</p><Link href={`/order?product=${product.id}`} className="product-card__link" aria-label={`Order ${product.name}`}><span>ORDER THIS MASK</span><ArrowUpRight size={23} /></Link></div>
+              <div className="product-card__visual"><div className="product-card__halo" aria-hidden="true" /><div className="product-card__art"><MaskArt product={product.id} view="front" /></div><span className="product-card__visual-index ghost-numeral" aria-hidden="true">{product.id === "spider-man-mask" ? "01" : "02"}</span></div>
+              <div className="product-card__content"><div className="product-card__title-row"><h3>{product.name}</h3><strong><span className="currency-chip">{formatBdt(product.priceBdt)}</span></strong></div><p>{product.description}</p><Link href={`/product/${product.id}`} className="product-card__link" aria-label={`View ${product.name}`}><span>VIEW MASK</span><ArrowUpRight size={23} /></Link><Link href={`/order?product=${product.id}`} className="product-card__cta">ORDER THIS MASK <ArrowRight size={18} /></Link></div>
             </article>)}
           </div>
           <p className="collection-footnote"><span className="diamond-mark" aria-hidden="true" /> PRICES SHOWN IN BDT. DELIVERY AND YOUR COMPLETE TOTAL ARE VISIBLE BEFORE SUBMISSION.</p>

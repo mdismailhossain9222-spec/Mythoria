@@ -1,3 +1,6 @@
+import { MaskArt } from "@/components/art";
+import type { ProductId } from "@/config/store";
+
 type ProductArtworkProps = {
   imageBase: string;
   alt: string;
@@ -6,19 +9,18 @@ type ProductArtworkProps = {
   priority?: boolean;
 };
 
+/** Renders the original inline SVG illustration for a product. The optional
+ *  720px WebP assets were never generated, so the SVG art is the canonical
+ *  artwork and there are no broken image requests. */
+function productIdFromBase(imageBase: string): ProductId | null {
+  if (imageBase.includes("spider-man-mask")) return "spider-man-mask";
+  if (imageBase.includes("doctor-doom-mask")) return "doctor-doom-mask";
+  return null;
+}
+
 export function ProductArtwork({ imageBase, alt, sizes, className, priority = false }: ProductArtworkProps) {
-  return <picture className={className}>
-    <source type="image/avif" srcSet={`${imageBase}-360.avif 360w, ${imageBase}-720.avif 720w, ${imageBase}-1080.avif 1080w`} sizes={sizes} />
-    <source type="image/webp" srcSet={`${imageBase}-360.webp 360w, ${imageBase}-720.webp 720w, ${imageBase}-1080.webp 1080w`} sizes={sizes} />
-    <img
-      src={`${imageBase}-720.webp`}
-      width={1080}
-      height={1344}
-      alt={alt}
-      sizes={sizes}
-      loading={priority ? "eager" : "lazy"}
-      fetchPriority={priority ? "high" : undefined}
-      decoding="async"
-    />
-  </picture>;
+  const productId = productIdFromBase(imageBase) ?? "spider-man-mask";
+  return <span className={className} role="img" aria-label={alt} data-priority={priority ? "true" : undefined}>
+    <MaskArt product={productId} view="front" />
+  </span>;
 }
