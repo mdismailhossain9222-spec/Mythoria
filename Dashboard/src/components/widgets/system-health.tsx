@@ -1,35 +1,40 @@
 "use client";
 import { Gauge } from "lucide-react";
-import { Panel, PanelHeader, Skeleton } from "@/components/ui/primitives";
+import { Panel, PanelHeader } from "@/components/ui/primitives";
 import { SyncDot } from "@/components/shell/sync-badge";
-import { cn, fmtNumber } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 const SVC: Record<string, string> = { operational: "bg-ok", degraded: "bg-warn", down: "bg-bad" };
 
 interface HealthData {
-  latencyMs: number;
-  rps: number;
-  uptime: number;
-  errorRate: number;
-  queueDepth: number;
-  history: number[];
-  services: { name: string; status: string; latencyMs: number }[];
+  latencyMs: string;
+  rps: string;
+  uptime: string;
+  errorRate: string;
+  queueDepth: string;
+  history: string[];
+  services: { name: string; status: string; latencyMs: string }[];
+}
+
+function fmtNumber(n: string | number): string {
+  if (typeof n === "string") return n;
+  return n.toLocaleString("en-US");
 }
 
 export function SystemHealthWidget({ className }: { className?: string }) {
-  // Neutral static data - real health comes from Supabase realtime in the views
+  // Neutral placeholders - real health comes from Supabase when wired
   const h: HealthData = {
-    latencyMs: 0,
-    rps: 0,
-    uptime: 100,
-    errorRate: 0,
-    queueDepth: 0,
-    history: Array(28).fill(0),
+    latencyMs: "—",
+    rps: "—",
+    uptime: "—",
+    errorRate: "—",
+    queueDepth: "—",
+    history: Array(28).fill("—"),
     services: [],
   };
-  const status = "live" as const;
+  const status = "admin" as const;
 
-  const max = Math.max(120, ...h.history);
+  const max = 120;
   return (
     <Panel notch className={cn("overflow-hidden pb-5", className)}>
       <PanelHeader
@@ -45,7 +50,7 @@ export function SystemHealthWidget({ className }: { className?: string }) {
         <div className="mt-4 flex items-end gap-4">
           <div>
             <div className="flex items-baseline gap-1">
-              <span className={cn("font-display text-5xl tabular-nums", h.latencyMs > 90 ? "text-warn" : "text-web")}>{h.latencyMs}</span>
+              <span className="font-display text-5xl tabular-nums text-muted">{h.latencyMs}</span>
               <span className="font-mono text-xs text-muted">ms p50</span>
             </div>
             <div className="mt-1 flex items-center gap-1.5 font-mono text-[10.5px] text-dim">
@@ -56,21 +61,21 @@ export function SystemHealthWidget({ className }: { className?: string }) {
             {h.history.map((v, i) => (
               <span
                 key={i}
-                className={cn("flex-1 rounded-t-[1px] transition-[height] duration-500", v > 90 ? "bg-warn" : i === h.history.length - 1 ? "bg-accent" : "bg-accent/35")}
-                style={{ height: `${(v / max) * 100}%` }}
+                className="flex-1 rounded-t-[1px] bg-muted/30 transition-[height] duration-500"
+                style={{ height: `${(i / 28) * 100}%` }}
               />
             ))}
           </div>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2">
           {[
-            ["Uptime", `${h.uptime}%`],
-            ["Errors", `${h.errorRate.toFixed(2)}%`],
-            ["Queue", String(h.queueDepth)],
+            ["Uptime", h.uptime],
+            ["Errors", h.errorRate],
+            ["Queue", h.queueDepth],
           ].map(([k, v]) => (
             <div key={k} className="rounded-[3px] bg-white/[0.03] p-2.5 ring-1 ring-inset ring-white/[0.05]">
               <div className="kicker text-[9px]">{k}</div>
-              <div className="mt-0.5 font-display text-lg tracking-wide">{v}</div>
+              <div className="mt-0.5 font-display text-lg tracking-wide text-muted">{v}</div>
             </div>
           ))}
         </div>
@@ -80,7 +85,7 @@ export function SystemHealthWidget({ className }: { className?: string }) {
               <span className={cn("size-1.5 rounded-full", SVC[s.status])} />
               <span className="flex-1 text-web/85">{s.name}</span>
               {s.status !== "operational" && <span className="font-mono text-[10px] uppercase text-warn">{s.status}</span>}
-              <span className="w-12 text-right font-mono text-[11px] text-dim">{s.latencyMs}ms</span>
+              <span className="w-12 text-right font-mono text-[11px] text-dim">{s.latencyMs}</span>
             </li>
           ))}
         </ul>
