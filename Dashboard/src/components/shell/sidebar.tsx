@@ -9,12 +9,24 @@ import { setPrefs, usePrefs } from "@/lib/prefs";
 import { useHealth, useNotifications } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { isActive, NAV } from "./nav";
+import { createBrowserClient } from "@/lib/supabase/client";
+import { useEffect, useState } from "react";
 
 export function SidebarContent({ collapsed = false, onNavigate, layoutKey }: { collapsed?: boolean; onNavigate?: () => void; layoutKey: string }) {
   const pathname = usePathname();
   const { data: notes } = useNotifications();
   const { data: health } = useHealth();
   const unread = notes?.filter((n) => !n.read).length ?? 0;
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const supabase = createBrowserClient();
+
+  useEffect(() => {
+    async function loadSession() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user?.email) setUserEmail(session.user.email);
+    }
+    loadSession();
+  }, [supabase.auth]);
 
   const renderSection = (section: "main" | "system", title: string) => (
     <div className="mb-5">
@@ -92,10 +104,10 @@ export function SidebarContent({ collapsed = false, onNavigate, layoutKey }: { c
       )}
 
       <div className={cn("flex items-center gap-3 border-t border-white/[0.06] p-3", collapsed && "justify-center")}>
-        <Avatar name="Current User" hue={352} size={34} />
+        <Avatar name={userEmail ?? "User"} hue={352} size={34} />
         {!collapsed && (
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-semibold">Current User</div>
+            <div className="truncate text-sm font-semibold">{userEmail ?? "User"}</div>
           </div>
         )}
       </div>

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anton, Bangers, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
+import { AuthGate } from "@/components/auth-gate";
 import { PREFS_BOOT_SCRIPT } from "@/lib/prefs";
 import { Providers } from "@/lib/sync";
 import "./globals.css";
@@ -27,7 +28,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="antialiased">
         <Providers>
-          <AppShell>{children}</AppShell>
+          <AuthGate>
+            <AppShell>{children}</AppShell>
+          </AuthGate>
         </Providers>
       </body>
     </html>

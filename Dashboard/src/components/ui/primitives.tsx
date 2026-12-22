@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -143,6 +144,23 @@ export function Avatar({ name, hue, size = 32, className, ring = false }: { name
     </span>
   );
 }
+
+// ── Input ──────────────────────────────────────────────────────
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
+  function Input({ className, disabled, ...props }, ref) {
+    return (
+      <input
+        ref={ref}
+        disabled={disabled}
+        className={cn(
+          "h-10 w-full rounded-[4px] bg-white/[0.04] px-3 text-sm outline-none ring-1 ring-inset ring-white/[0.08] transition-shadow placeholder:text-dim disabled:opacity-40 disabled:cursor-not-allowed focus:ring-accent/60",
+          className,
+        )}
+        {...props}
+      />
+    );
+  },
+);
 
 // ── Misc ───────────────────────────────────────────────────────
 export function Kbd({ children, className }: { children: ReactNode; className?: string }) {

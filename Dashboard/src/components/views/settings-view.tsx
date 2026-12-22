@@ -1,6 +1,8 @@
 "use client";
-import { Check, Database, Download, Keyboard, Palette, Plug, RefreshCw, Zap } from "lucide-react";
-import { useState } from "react";
+import { Check, Database, Download, Keyboard, Palette, Plug, RefreshCw, Zap, LogOut, Mail } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createBrowserClient } from "@/lib/supabase/client";
 import { useUI } from "@/components/shell/ui-context";
 import { Button, Panel, PanelHeader, PageHeader, Pill, Segmented, Switch } from "@/components/ui/primitives";
 import { setPrefs, usePrefs, type Accent } from "@/lib/prefs";
@@ -18,13 +20,50 @@ const THEMES: { id: Accent; name: string; a: string; b: string; desc: string }[]
 ];
 
 export function SettingsView() {
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>("connection");
   const prefs = usePrefs();
   const ui = useUI();
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const supabase = createBrowserClient();
+
+  useEffect(() => {
+    async function loadSession() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user?.email) setUserEmail(session.user.email);
+    }
+    loadSession();
+  }, [supabase.auth]);
+
+  async function handleSignOut() {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      toast.error("Sign out failed", error.message);
+    } else {
+      router.replace("/login");
+    }
+  }
 
   return (
     <>
       <PageHeader issue="Issue #08 · Settings" title="Control Room" description="Tune the look and manage your data." />
+
+      {/* User session banner */}
+      <Panel className="mb-6 notch cut p-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Mail className="size-5 text-accent" />
+            <div>
+              <div className="kicker">Signed in as</div>
+              <div className="font-mono text-sm text-white">{userEmail ?? "—"}</div>
+            </div>
+          </div>
+          <Button variant="subtle" size="sm" onClick={handleSignOut} disabled={!userEmail}>
+            <LogOut className="mr-1.5 size-3.5" />
+            Sign out
+          </Button>
+        </div>
+      </Panel>
 
       <Segmented
         layoutId="settings-tab"
