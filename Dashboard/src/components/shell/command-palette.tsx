@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, Kbd, Modal } from "@/components/ui/primitives";
 import { exportRows } from "@/lib/export";
 import { getPrefs, setPrefs, type Accent } from "@/lib/prefs";
-import { useEntries, useMarkNotifications, useUsers } from "@/lib/queries";
+import { useMarkNotifications } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { NAV } from "./nav";
@@ -27,8 +27,6 @@ export function CommandPalette({ open, onClose, onShortcuts }: { open: boolean; 
   const [q, setQ] = useState("");
   const [idx, setIdx] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
-  const { data: entries } = useEntries();
-  const { data: users } = useUsers();
   const markAll = useMarkNotifications();
 
   useEffect(() => {
@@ -60,31 +58,11 @@ export function CommandPalette({ open, onClose, onShortcuts }: { open: boolean; 
       { id: "a-motion", group: "Actions", label: "Toggle reduced motion", icon: Sparkles, run: () => setPrefs({ motion: getPrefs().motion === "full" ? "reduced" : "full" }) },
       { id: "a-side", group: "Actions", label: "Toggle sidebar", hint: "[", icon: PanelLeftClose, run: () => setPrefs({ sidebarCollapsed: !getPrefs().sidebarCollapsed }) },
       { id: "a-read", group: "Actions", label: "Mark all notifications read", icon: CheckCheck, run: () => markAll.mutate({ ids: "all" }) },
-      {
-        id: "a-exp",
-        group: "Actions",
-        label: "Export all entries (CSV)",
-        icon: Download,
-        run: () => {
-          if (entries) exportRows(entries as unknown as Record<string, unknown>[], "entries", "csv");
-          toast.success("Export ready", `${entries?.length ?? 0} entries`);
-        },
-      },
-      { id: "a-notif", group: "Actions", label: "Open notifications", hint: "G N", icon: Bell, run: go("/notifications") },
       { id: "a-keys", group: "Actions", label: "Keyboard shortcuts", hint: "?", icon: Keyboard, run: onShortcuts },
     ];
     const base = [...nav, ...actions].filter((i) => match(`${i.label} ${i.group}`));
-    if (!query) return base;
-    const recs: Item[] = (entries ?? [])
-      .filter((e) => match(`${e.title} ${e.realm} ${e.authorName} ${e.tags.join(" ")}`))
-      .slice(0, 6)
-      .map((e) => ({ id: `e-${e.id}`, group: "Records", label: e.title, hint: `${e.type} · ${e.status}`, icon: ScrollText, run: go(`/records?id=${e.id}`) }));
-    const ppl: Item[] = (users ?? [])
-      .filter((u) => match(`${u.name} ${u.handle} ${u.email}`))
-      .slice(0, 5)
-      .map((u) => ({ id: `u-${u.id}`, group: "Users", label: u.name, hint: `@${u.handle} · ${u.role}`, avatar: { name: u.name, hue: u.hue }, run: go(`/users?id=${u.id}`) }));
-    return [...base, ...recs, ...ppl];
-  }, [q, entries, users, router, markAll, onShortcuts]);
+    return base;
+  }, [q, router, markAll, onShortcuts]);
 
   useEffect(() => setIdx(0), [q]);
   useEffect(() => {

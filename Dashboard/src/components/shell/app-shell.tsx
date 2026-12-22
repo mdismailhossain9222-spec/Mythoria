@@ -19,7 +19,7 @@ import { Topbar } from "./topbar";
 import { UIContext, type UIState } from "./ui-context";
 
 const ACCENTS: Accent[] = ["classic", "miles", "gwen", "2099", "noir"];
-const MOBILE_TABS = ["/", "/records", "/analytics", "/users"];
+const MOBILE_TABS = ["/", "/orders", "/settings"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();

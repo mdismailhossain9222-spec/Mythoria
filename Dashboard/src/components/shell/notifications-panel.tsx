@@ -59,7 +59,7 @@ export function NotificationsPanel({ open, onClose }: { open: boolean; onClose: 
             </motion.div>
           ))}
         </AnimatePresence>
-        {!isLoading && list.length === 0 && <div className="py-16 text-center text-sm text-muted">All quiet in the multiverse. 🕸️</div>}
+        {!isLoading && list.length === 0 && <div className="py-16 text-center text-sm text-muted">Nothing new here.</div>}
       </div>
     </Drawer>
   );

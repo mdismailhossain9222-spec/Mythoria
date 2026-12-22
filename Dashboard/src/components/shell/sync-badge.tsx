@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useNow } from "@/lib/hooks";
 import { useSync } from "@/lib/sync";
 import type { SyncStatus } from "@/lib/types";
@@ -7,7 +6,6 @@ import { cn, timeAgo } from "@/lib/utils";
 import { Popover } from "@/components/ui/primitives";
 
 export const STATUS_META: Record<SyncStatus, { label: string; dot: string; text: string; desc: string }> = {
-  demo: { label: "Demo Data", dot: "bg-violet-400", text: "text-violet-300", desc: "Running on the built-in living mock universe. No API required." },
   connecting: { label: "Connecting", dot: "bg-warn", text: "text-warn", desc: "Opening a realtime channel to the Mythoria API…" },
   live: { label: "Live", dot: "bg-ok", text: "text-ok", desc: "Realtime push channel open. Records stream in instantly." },
   polling: { label: "Live · Polling", dot: "bg-cyan", text: "text-cyan", desc: "Push unavailable — smart polling keeps data fresh." },
@@ -26,7 +24,7 @@ export function SyncDot({ status, className }: { status: SyncStatus; className?:
 }
 
 export function SyncBadge({ compact = false }: { compact?: boolean }) {
-  const { status, lastSyncedAt, eventCount, mode, refetchInterval } = useSync();
+  const { status, lastSyncedAt, eventCount, refetchInterval } = useSync();
   const now = useNow(1000);
   const m = STATUS_META[status];
   return (
@@ -54,10 +52,6 @@ export function SyncBadge({ compact = false }: { compact?: boolean }) {
             <p className="mt-1 text-xs text-muted">{m.desc}</p>
             <dl className="mt-4 grid grid-cols-2 gap-3 font-mono text-[11px]">
               <div>
-                <dt className="text-dim">MODE</dt>
-                <dd className="uppercase text-web">{mode}</dd>
-              </div>
-              <div>
                 <dt className="text-dim">LAST SYNC</dt>
                 <dd className="text-web">{lastSyncedAt ? timeAgo(lastSyncedAt, now) : "—"}</dd>
               </div>
@@ -70,14 +64,6 @@ export function SyncBadge({ compact = false }: { compact?: boolean }) {
                 <dd className="text-web">{refetchInterval ? `${refetchInterval / 1000}s` : "push"}</dd>
               </div>
             </dl>
-            {mode === "demo" && (
-              <p className="mt-4 rounded-[3px] bg-white/[0.04] p-2.5 text-[11px] leading-relaxed text-muted">
-                Go live by setting <code className="text-web">NEXT_PUBLIC_MYTHORIA_API_URL</code>.{" "}
-                <Link href="/settings" className="text-accent underline-offset-2 hover:underline">
-                  Connection settings →
-                </Link>
-              </p>
-            )}
           </div>
         </div>
       )}

@@ -356,7 +356,7 @@ export function DataTable<T extends { id: string }>(p: Props<T>) {
           ))}
       </div>
 
-      {!p.loading && filtered.length === 0 && <EmptyState title="No records match" body="Try a different search or loosen the filters — the multiverse is big." />}
+      {!p.loading && filtered.length === 0 && <EmptyState title="No records match" body="No results." />}
 
       {/* Footer / pagination */}
       <div className="flex flex-col items-center justify-between gap-3 border-t border-white/[0.06] px-4 py-3 sm:flex-row">

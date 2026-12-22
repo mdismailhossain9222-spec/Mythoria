@@ -1,10 +1,10 @@
 "use client";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, MODE } from "./api";
+import { api } from "./api";
 import { getPrefs, usePrefs } from "./prefs";
 import { toast } from "./toast";
-import type { ActivityLog, AppNotification, Entry, Order, SyncEvent, SyncMode, SyncStatus, SystemHealth, User } from "./types";
+import type { ActivityLog, AppNotification, Entry, Order, SyncEvent, SyncStatus, SystemHealth, User } from "./types";
 
 export const qk = {
   overview: ["overview"] as const,
@@ -18,7 +18,6 @@ export const qk = {
 };
 
 interface SyncState {
-  mode: SyncMode;
   status: SyncStatus;
   lastSyncedAt: number | null;
   eventCount: number;
@@ -26,7 +25,7 @@ interface SyncState {
   refetchInterval: number | false;
 }
 
-const SyncContext = createContext<SyncState>({ mode: MODE, status: "demo", lastSyncedAt: null, eventCount: 0, refetchInterval: false });
+const SyncContext = createContext<SyncState>({ status: "connecting", lastSyncedAt: null, eventCount: 0, refetchInterval: false });
 export const useSync = () => useContext(SyncContext);
 
 function prepend<T extends { id: string }>(item: T) {
@@ -41,7 +40,7 @@ const NOTIF_TITLES: Record<string, string> = { order: "💸", user: "🕷️", e
 function SyncEngine({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const prefs = usePrefs();
-  const [status, setStatus] = useState<SyncStatus>(MODE === "demo" ? "demo" : "connecting");
+  const [status, setStatus] = useState<SyncStatus>("connecting");
   const [lastSyncedAt, setLast] = useState<number | null>(null);
   const [eventCount, setCount] = useState(0);
   const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -99,7 +98,7 @@ function SyncEngine({ children }: { children: ReactNode }) {
     const unsub = api.subscribe(onEvent, setStatus);
     const offline = () => setStatus("offline");
     const online = () => {
-      setStatus(MODE === "demo" ? "demo" : "reconnecting");
+      setStatus("reconnecting");
       qc.invalidateQueries();
     };
     window.addEventListener("offline", offline);
@@ -114,11 +113,10 @@ function SyncEngine({ children }: { children: ReactNode }) {
 
   const value = useMemo<SyncState>(
     () => ({
-      mode: MODE,
       status,
       lastSyncedAt,
       eventCount,
-      refetchInterval: MODE === "live" && status !== "live" && status !== "offline" ? prefs.pollMs : false,
+      refetchInterval: status !== "live" && status !== "offline" ? prefs.pollMs : false,
     }),
     [status, lastSyncedAt, eventCount, prefs.pollMs],
   );
@@ -132,9 +130,9 @@ export function Providers({ children }: { children: ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: MODE === "demo" ? Infinity : 10_000,
-            refetchOnWindowFocus: MODE === "live",
-            retry: MODE === "live" ? 2 : 0,
+            staleTime: Infinity,
+            refetchOnWindowFocus: false,
+            retry: 0,
           },
         },
       }),

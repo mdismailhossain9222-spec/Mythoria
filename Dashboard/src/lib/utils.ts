@@ -74,7 +74,7 @@ export function daysBetween(a: string, b: string) {
   return Math.round((new Date(y2, m2 - 1, d2).getTime() - new Date(y1, m1 - 1, d1).getTime()) / 86400000);
 }
 
-/** Deterministic PRNG so demo data is stable between reloads. */
+/** Deterministic PRNG so data is stable between reloads. */
 export function mulberry32(seed: number) {
   let a = seed >>> 0;
   return () => {

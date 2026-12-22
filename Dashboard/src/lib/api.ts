@@ -1,14 +1,9 @@
 // ─────────────────────────────────────────────────────────────
 // Centralized Mythoria API adapter.
 //
-//   demo (default) → in-browser living mock store (src/lib/mock-data.ts)
-//   live           → Cloudflare Mythoria API via /api/mythoria proxy
-//
-// Mode is chosen automatically in src/lib/config.ts. Both sources
-// implement the same `MythoriaDataSource` contract, so the UI never
-// knows (or cares) which one is active.
+//   live → Cloudflare Mythoria API via /api/mythoria proxy
 // ─────────────────────────────────────────────────────────────
-import { LIVE_ENDPOINTS, MODE, PROXY_BASE, publicConfig } from "./config";
+import { LIVE_ENDPOINTS, PROXY_BASE } from "./config";
 import { getPrefs } from "./prefs";
 import type {
   ActivityLog,
@@ -25,7 +20,6 @@ import type {
 } from "./types";
 
 export interface MythoriaDataSource {
-  mode: "demo" | "live";
   getOverview(): Promise<Overview>;
   listEntries(): Promise<Entry[]>;
   updateEntries(ids: string[], patch: Partial<Entry>): Promise<Entry[]>;
@@ -51,53 +45,6 @@ export class ApiError extends Error {
   }
 }
 
-// ── DEMO SOURCE ───────────────────────────────────────────────
-const store = () => import("./mock-data").then((m) => m.getDemoStore());
-let warmed = false;
-const latency = async () => {
-  // first load shows off skeletons; afterwards stays snappy
-  const ms = warmed ? 90 + Math.random() * 120 : 550 + Math.random() * 450;
-  await new Promise((r) => setTimeout(r, ms));
-};
-async function demo<T>(fn: (s: Awaited<ReturnType<typeof store>>) => T): Promise<T> {
-  const s = await store();
-  await latency();
-  return fn(s);
-}
-if (typeof window !== "undefined") setTimeout(() => (warmed = true), 2500);
-
-const demoSource: MythoriaDataSource = {
-  mode: "demo",
-  getOverview: () => demo((s) => s.getOverview()),
-  listEntries: () => demo((s) => s.listEntries()),
-  updateEntries: (ids, patch) => demo((s) => s.updateEntries(ids, patch)),
-  deleteEntries: (ids) => demo((s) => s.deleteEntries(ids)),
-  listOrders: () => demo((s) => s.listOrders()),
-  updateOrders: (ids, patch) => demo((s) => s.updateOrders(ids, patch)),
-  listUsers: () => demo((s) => s.listUsers()),
-  updateUsers: (ids, patch) => demo((s) => s.updateUsers(ids, patch)),
-  deleteUsers: (ids) => demo((s) => s.deleteUsers(ids)),
-  listActivity: () => demo((s) => s.listActivity()),
-  listNotifications: () => demo((s) => s.listNotifications()),
-  markNotifications: (ids, read = true) => demo((s) => s.markNotifications(ids, read)),
-  clearNotifications: () => demo((s) => s.clearNotifications()),
-  getAnalytics: (range) => demo((s) => s.getAnalytics(range)),
-  getHealth: async () => (await store()).getHealth(),
-  subscribe(onEvent, onStatus) {
-    onStatus("demo");
-    let unsub: (() => void) | null = null;
-    let cancelled = false;
-    store().then((s) => {
-      if (!cancelled) unsub = s.subscribe(onEvent, onStatus);
-    });
-    return () => {
-      cancelled = true;
-      unsub?.();
-    };
-  },
-};
-
-// ── LIVE SOURCE (dormant until NEXT_PUBLIC_MYTHORIA_API_URL is set) ──
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${PROXY_BASE}${path}`, {
     ...init,
@@ -110,8 +57,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 const body = (data: unknown) => JSON.stringify(data);
 
-const liveSource: MythoriaDataSource = {
-  mode: "live",
+export const api: MythoriaDataSource = {
   getOverview: () => request<Overview>(LIVE_ENDPOINTS.overview),
   listEntries: () => request<Entry[]>(LIVE_ENDPOINTS.entries),
   updateEntries: (ids, patch) => request<Entry[]>(LIVE_ENDPOINTS.entries, { method: "PATCH", body: body({ ids, patch }) }),
@@ -143,44 +89,13 @@ const liveSource: MythoriaDataSource = {
       return () => {};
     }
 
-    // WebSocket (if configured & preferred)
-    if ((transport === "websocket" || (transport === "auto" && publicConfig.wsUrl)) && publicConfig.wsUrl && typeof WebSocket !== "undefined") {
-      let ws: WebSocket | null = null;
-      let retries = 0;
-      let closed = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const connect = () => {
-        onStatus(retries ? "reconnecting" : "connecting");
-        ws = new WebSocket(publicConfig.wsUrl);
-        ws.onopen = () => {
-          retries = 0;
-          onStatus("live");
-        };
-        ws.onmessage = (m) => parse(String(m.data));
-        ws.onclose = () => {
-          if (closed) return;
-          retries += 1;
-          if (retries > 5) return onStatus("polling");
-          onStatus("reconnecting");
-          timer = setTimeout(connect, Math.min(30_000, 1000 * 2 ** retries));
-        };
-      };
-      connect();
-      return () => {
-        closed = true;
-        clearTimeout(timer);
-        ws?.close();
-      };
-    }
-
     // Server-Sent Events (default)
     if (typeof EventSource === "undefined") {
       onStatus("polling");
       return () => {};
     }
     onStatus("connecting");
-    const url = publicConfig.streamUrl || `${PROXY_BASE}${LIVE_ENDPOINTS.stream}`;
-    const es = new EventSource(url);
+    const es = new EventSource(`${PROXY_BASE}${LIVE_ENDPOINTS.stream}`);
     let failures = 0;
     es.onopen = () => {
       failures = 0;
@@ -197,6 +112,3 @@ const liveSource: MythoriaDataSource = {
     return () => es.close();
   },
 };
-
-export const api: MythoriaDataSource = MODE === "live" ? liveSource : demoSource;
-export { MODE };

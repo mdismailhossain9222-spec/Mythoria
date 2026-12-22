@@ -39,8 +39,7 @@ export function useAnalytics(range: DateRange) {
   });
 }
 export function useHealth() {
-  const { mode } = useSync();
-  return useQuery({ queryKey: qk.health, queryFn: api.getHealth, refetchInterval: mode === "demo" ? 8000 : 15000, staleTime: 0 });
+  return useQuery({ queryKey: qk.health, queryFn: api.getHealth, refetchInterval: 15000, staleTime: 0 });
 }
 
 /** Generic optimistic list mutation: apply locally → call API → rollback on error → reconcile. */

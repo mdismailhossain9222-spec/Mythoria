@@ -96,7 +96,6 @@ export function SidebarContent({ collapsed = false, onNavigate, layoutKey }: { c
         {!collapsed && (
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold">Current User</div>
-            <div className="truncate font-mono text-[10px] uppercase tracking-wider text-dim">Owner · Earth-1610</div>
           </div>
         )}
       </div>

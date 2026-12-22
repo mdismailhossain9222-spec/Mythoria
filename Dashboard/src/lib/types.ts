@@ -4,8 +4,7 @@
 // shapes (or map them inside src/lib/api.ts → liveSource).
 // ─────────────────────────────────────────────────────────────
 
-export type SyncMode = "demo" | "live";
-export type SyncStatus = "demo" | "connecting" | "live" | "polling" | "reconnecting" | "offline";
+export type SyncStatus = "connecting" | "live" | "polling" | "reconnecting" | "offline";
 
 export type Role = "owner" | "admin" | "editor" | "moderator" | "viewer";
 export type UserStatus = "active" | "invited" | "suspended" | "away";
