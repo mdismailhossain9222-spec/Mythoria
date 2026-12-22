@@ -11,15 +11,9 @@ import { isActive, NAV } from "./nav";
 import { createBrowserClient } from "@/lib/supabase/client";
 import { useEffect, useState } from "react";
 
-type HealthData = {
-  latencyMs: number;
-  history: number[];
-} | null;
-
 export function SidebarContent({ collapsed = false, onNavigate, layoutKey }: { collapsed?: boolean; onNavigate?: () => void; layoutKey: string }) {
   const pathname = usePathname();
   const unread = 0;
-  const [health, setHealth] = useState<HealthData>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const supabase = createBrowserClient();
 
@@ -88,23 +82,9 @@ export function SidebarContent({ collapsed = false, onNavigate, layoutKey }: { c
       </div>
       <div className="mx-4 mb-4 h-px bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.12),transparent)]" />
       <nav className={cn("flex-1 overflow-y-auto", collapsed ? "px-3" : "px-3")}>
-        {renderSection("main", "Universe")}
-        {renderSection("system", "System")}
+        {renderSection("main", "MANAGEMENT")}
+        {renderSection("system", "SYSTEM")}
       </nav>
-
-      {!collapsed && (
-        <div className="mx-3 mb-3 overflow-hidden rounded-[4px] bg-white/[0.03] p-3 ring-1 ring-inset ring-white/[0.06]">
-          <div className="flex items-center justify-between">
-            <span className="kicker text-[9.5px]">Edge latency</span>
-            <span className="font-mono text-[11px] text-ok">{health ? `${health.latencyMs}ms` : "—"}</span>
-          </div>
-          <div className="mt-2 flex h-6 items-end gap-[2px]">
-            {(health?.history ?? Array.from({ length: 28 }, () => 0)).slice(-28).map((v, i) => (
-              <span key={i} className={cn("flex-1 rounded-[1px] transition-all duration-500", v > 90 ? "bg-warn" : "bg-accent/70")} style={{ height: `${Math.max(8, Math.min(100, (v / 120) * 100))}%` }} />
-            ))}
-          </div>
-        </div>
-      )}
 
       <div className={cn("flex items-center gap-3 border-t border-white/[0.06] p-3", collapsed && "justify-center")}>
         <Avatar name={userEmail ?? "User"} hue={352} size={34} />

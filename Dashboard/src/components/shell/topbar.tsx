@@ -33,7 +33,7 @@ export function Topbar() {
             aria-label="Open command palette"
           >
             <Search className="size-4 shrink-0 group-hover:text-accent" />
-            <span className="hidden flex-1 truncate md:inline">Search records, users, commands…</span>
+            <span className="hidden flex-1 truncate md:inline">Search orders, audit, commands…</span>
             <span className="hidden items-center gap-1 md:flex">
               <Kbd>
                 <Command className="size-2.5" />
