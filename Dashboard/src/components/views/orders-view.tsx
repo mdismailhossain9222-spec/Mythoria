@@ -1,13 +1,314 @@
 "use client";
-import { PageHeader } from "@/components/ui/primitives";
 
-export function OrdersView() {
+import { useEffect, useState, useRef } from "react";
+import { PageHeader } from "@/components/ui/primitives";
+import { Button, Panel, Input, StatusPill, EmptyState } from "@/components/ui/primitives";
+import { createBrowserClient } from "@/lib/supabase/client";
+
+type Order = {
+  id: string;
+  order_number: string;
+  customer_name: string;
+  phone: string;
+  district: string;
+  address: string;
+  note: string;
+  items: { id: string; name: string; quantity: number; unitPriceBdt: number }[];
+  subtotal_bdt: number;
+  delivery_fee_bdt: number;
+  total_bdt: number;
+  payment_method: string;
+  sender_wallet: string;
+  transaction_id: string;
+  status: "payment_pending_verification" | "payment_verified" | "cod_pending" | "shipped" | "delivered" | "cancelled";
+  created_at: string;
+};
+
+const ALLOWED_STATUSES: Order["status"][] = [
+  "payment_pending_verification",
+  "payment_verified",
+  "cod_pending",
+  "shipped",
+  "delivered",
+  "cancelled",
+];
+
+function formatBdt(n: number): string {
+  return "৳" + n.toLocaleString("en-US");
+}
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function itemsSummary(items: Order["items"]): string {
+  if (!items?.length) return "—";
+  return items
+    .map((it) => `${it.name ?? "(item)"} ×${typeof it.quantity === "number" ? it.quantity : 1}`)
+    .join(", ");
+}
+
+export default function OrdersView() {
+  const supabase = createBrowserClient();
+
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [live, setLive] = useState(false);
+  const [undoBar, setUndoBar] = useState<{ orderId: string; orderNumber: string; oldStatus: Order["status"]; newStatus: Order["status"] } | null>(null);
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+
+  // Load orders
+  useEffect(() => {
+    let mounted = true;
+    async function load() {
+      setLoading(true);
+      setError(null);
+      const { data, error: err } = await supabase
+        .from("orders")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (!mounted) return;
+      if (err) {
+        setError(err.message);
+        setOrders([]);
+      } else {
+        setOrders(data ?? []);
+      }
+      setLoading(false);
+    }
+    load();
+    return () => { mounted = false; };
+  }, [supabase]);
+
+  // Realtime
+  useEffect(() => {
+    const channel = supabase.channel("orders-live").on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "orders" },
+      (payload) => {
+        if (payload.eventType === "UPDATE" && payload.new) {
+          setOrders((prev) => prev.map((o) => (o.id === payload.new.id ? (payload.new as Order) : o)));
+        } else if (payload.eventType === "INSERT" && payload.new) {
+          setOrders((prev) => [payload.new as Order, ...prev]);
+        } else if (payload.eventType === "DELETE" && payload.old) {
+          setOrders((prev) => prev.filter((o) => o.id !== payload.old.id));
+        }
+      }
+    );
+    channelRef.current = channel;
+    channel.subscribe((status) => setLive(status === "SUBSCRIBED"));
+    return () => {
+      if (channelRef.current) supabase.removeChannel(channelRef.current);
+    };
+  }, [supabase]);
+
+  const filtered = orders.filter(
+    (o) =>
+      o.order_number.toLowerCase().includes(search.toLowerCase()) ||
+      o.phone.toLowerCase().includes(search.toLowerCase())
+  );
+
+  // Status change handler
+  async function handleStatusChange(row: Order, newStatus: Order["status"]) {
+    const old = row.status;
+    if (newStatus === old) return;
+
+    const { data: { user } } = await supabase.auth.getUser();
+    const email = user?.email ?? "unknown";
+
+    // 1. Update order
+    const { error: updErr } = await supabase
+      .from("orders")
+      .update({ status: newStatus })
+      .eq("id", row.id);
+
+    if (updErr) {
+      setError(`Failed to update status: ${updErr.message}`);
+      return;
+    }
+
+    // 2. Insert audit
+    const { error: auditErr } = await supabase.from("admin_audit").insert({
+      order_id: row.id,
+      field: "status",
+      old_value: old,
+      new_value: newStatus,
+      changed_by: email,
+    });
+
+    if (auditErr) {
+      setError(`Status saved but audit insert failed: ${auditErr.message}`);
+    }
+
+    // 3. Local update + undo bar
+    setOrders((prev) => prev.map((o) => (o.id === row.id ? { ...o, status: newStatus } : o)));
+    setUndoBar({ orderId: row.id, orderNumber: row.order_number, oldStatus: old, newStatus });
+  }
+
+  // Undo handler
+  async function handleUndo() {
+    if (!undoBar) return;
+    const { orderId, oldStatus, newStatus, orderNumber } = undoBar;
+
+    const { data: { user } } = await supabase.auth.getUser();
+    const email = user?.email ?? "unknown";
+
+    const { error: updErr } = await supabase
+      .from("orders")
+      .update({ status: oldStatus })
+      .eq("id", orderId);
+
+    if (updErr) {
+      setError(`Undo failed: ${updErr.message}`);
+      return;
+    }
+
+    const { error: auditErr } = await supabase.from("admin_audit").insert({
+      order_id: orderId,
+      field: "status",
+      old_value: newStatus,
+      new_value: oldStatus,
+      changed_by: email,
+    });
+
+    if (auditErr) {
+      setError(`Undo saved but audit insert failed: ${auditErr.message}`);
+    }
+
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: oldStatus } : o)));
+    setUndoBar(null);
+  }
+
   return (
     <div className="space-y-6">
-      <PageHeader issue="Issue #03 · Orders" title="Orders" description="Mythoria orders management." />
-      <div className="panel cut p-6">
-        <p className="text-sm text-muted">Real data wiring comes in a later phase. This shell is compile-only.</p>
-      </div>
+      <PageHeader
+        issue="Issue #03 · Orders"
+        title="Orders"
+        description="Mythoria orders management."
+        actions={
+          <div className="flex items-center gap-2">
+            <span className={cn("flex items-center gap-1.5 px-2 py-1 rounded-[3px] text-xs font-mono", live ? "bg-ok/15 text-ok" : "bg-warn/15 text-warn")}>
+              {live ? <span className="size-1.5 rounded-full bg-ok" /> : <span className="size-1.5 rounded-full bg-warn" />}
+              {live ? "LIVE" : "OFFLINE"}
+            </span>
+          </div>
+        }
+      />
+
+      {error && (
+        <Panel className="mb-4 notch cut p-4 bg-warn/10 border border-warn/30">
+          <div className="text-sm text-warn">{error}</div>
+        </Panel>
+      )}
+
+      <Panel className="notch cut">
+        <div className="p-4 border-b border-white/[0.06]">
+          <Input
+            placeholder="Search order number or phone…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="max-w-sm"
+            aria-label="Search orders"
+          />
+        </div>
+
+        {loading ? (
+          <div className="p-8 text-center text-sm text-muted">Loading orders…</div>
+        ) : filtered.length === 0 ? (
+          <EmptyState title="No orders yet." body={search ? "No matching orders." : "No orders in the database."} />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-white/[0.06] text-left text-muted font-mono text-[10.5px] uppercase tracking-[0.14em]">
+                  <th className="px-3 py-3">Order #</th>
+                  <th className="px-3 py-3">Customer</th>
+                  <th className="px-3 py-3">District / Address</th>
+                  <th className="px-3 py-3">Items</th>
+                  <th className="px-3 py-3">Payment</th>
+                  <th className="px-3 py-3 text-right">Total</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-3 py-3">Created</th>
+                  <th className="px-3 py-3">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((row) => (
+                  <tr key={row.id} className="border-b border-white/[0.04]">
+                    <td className="px-3 py-3 font-mono text-white">{row.order_number}</td>
+                    <td className="px-3 py-3">
+                      <div className="font-medium">{row.customer_name}</div>
+                      <div className="text-xs text-muted">{row.phone}</div>
+                    </td>
+                    <td className="px-3 py-3 max-w-xs truncate" title={`${row.district} — ${row.address}`}>
+                      {row.district} — {row.address}
+                    </td>
+                    <td className="px-3 py-3 max-w-md truncate" title={itemsSummary(row.items)}>
+                      {itemsSummary(row.items)}
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusPill value={row.payment_method} />
+                        {row.transaction_id && (
+                          <span className="text-xs text-muted font-mono">· {row.transaction_id}</span>
+                        )}
+                        {row.sender_wallet && (
+                          <span className="text-xs text-muted font-mono">· {row.sender_wallet}</span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 text-right font-mono text-white">{formatBdt(row.total_bdt)}</td>
+                    <td className="px-3 py-3">
+                      <StatusPill value={row.status} />
+                    </td>
+                    <td className="px-3 py-3 text-muted">{formatDate(row.created_at)}</td>
+                    <td className="px-3 py-3">
+                      <select
+                        value={row.status}
+                        onChange={(e) => handleStatusChange(row, e.target.value as Order["status"])}
+                        className="h-8 w-full rounded-[4px] bg-white/[0.04] px-2 text-sm outline-none ring-1 ring-inset ring-white/[0.08] focus:ring-accent/60"
+                      >
+                        {ALLOWED_STATUSES.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+
+      {undoBar && (
+        <Panel className="notch cut border-accent/50 bg-accent/5">
+          <div className="p-4 flex items-center justify-between gap-4">
+            <div className="text-sm">
+              Status of <span className="font-mono font-semibold">{undoBar.orderNumber}</span> changed to{" "}
+              <span className="font-semibold">{undoBar.newStatus}</span>
+            </div>
+            <Button variant="subtle" size="sm" onClick={handleUndo}>
+              Undo
+            </Button>
+          </div>
+        </Panel>
+      )}
     </div>
   );
+}
+
+// local cn helper (inline to avoid extra import)
+function cn(...classes: (string | undefined | null | false)[]) {
+  return classes.filter(Boolean).join(" ");
 }
