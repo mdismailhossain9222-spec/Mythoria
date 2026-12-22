@@ -5,16 +5,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button, Drawer, Segmented, Skeleton } from "@/components/ui/primitives";
 import { useNow } from "@/lib/hooks";
-import { useMarkNotifications, useNotifications } from "@/lib/queries";
-import { NotificationItem } from "./notification-item";
 
 export function NotificationsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { data, isLoading } = useNotifications();
-  const mark = useMarkNotifications();
   const [tab, setTab] = useState<"all" | "unread">("all");
   const now = useNow(10000);
-  const unread = data?.filter((n) => !n.read).length ?? 0;
-  const list = (data ?? []).filter((n) => tab === "all" || !n.read).slice(0, 40);
+  const unread = 0;
+  const list: { id: string }[] = [];
 
   return (
     <Drawer
@@ -29,7 +25,7 @@ export function NotificationsPanel({ open, onClose }: { open: boolean; onClose: 
       }
       footer={
         <>
-          <Button variant="subtle" size="sm" onClick={() => mark.mutate({ ids: "all" })} disabled={!unread}>
+          <Button variant="subtle" size="sm" disabled>
             <CheckCheck className="size-3.5" /> Mark all read
           </Button>
           <Link href="/notifications" onClick={onClose} className="ml-auto">
@@ -51,15 +47,14 @@ export function NotificationsPanel({ open, onClose }: { open: boolean; onClose: 
         className="mb-4"
       />
       <div className="-mx-3 space-y-1">
-        {isLoading && Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="mx-3 h-16" />)}
         <AnimatePresence initial={false}>
           {list.map((n) => (
             <motion.div key={n.id} layout initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, height: 0 }}>
-              <NotificationItem n={n} now={now} onRead={(id) => mark.mutate({ ids: [id] })} onNavigate={onClose} />
+              {null}
             </motion.div>
           ))}
         </AnimatePresence>
-        {!isLoading && list.length === 0 && <div className="py-16 text-center text-sm text-muted">Nothing new here.</div>}
+        <div className="py-16 text-center text-sm text-muted">Nothing new here.</div>
       </div>
     </Drawer>
   );

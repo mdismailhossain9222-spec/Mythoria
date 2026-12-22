@@ -2,16 +2,14 @@
 import { Bell, Command, Menu, Search } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { Kbd } from "@/components/ui/primitives";
-import { useNotifications } from "@/lib/queries";
-import { isActive, NAV } from "./nav";
 import { SyncBadge } from "./sync-badge";
 import { useUI } from "./ui-context";
+import { isActive, NAV } from "./nav";
 
 export function Topbar() {
   const pathname = usePathname();
   const ui = useUI();
-  const { data } = useNotifications();
-  const unread = data?.filter((n) => !n.read).length ?? 0;
+  const unread = 0;
   const current = NAV.find((n) => isActive(pathname, n.href)) ?? NAV[0];
 
   return (

@@ -6,17 +6,20 @@ import { usePathname } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
 import { Avatar } from "@/components/ui/primitives";
 import { setPrefs, usePrefs } from "@/lib/prefs";
-import { useHealth, useNotifications } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { isActive, NAV } from "./nav";
 import { createBrowserClient } from "@/lib/supabase/client";
 import { useEffect, useState } from "react";
 
+type HealthData = {
+  latencyMs: number;
+  history: number[];
+} | null;
+
 export function SidebarContent({ collapsed = false, onNavigate, layoutKey }: { collapsed?: boolean; onNavigate?: () => void; layoutKey: string }) {
   const pathname = usePathname();
-  const { data: notes } = useNotifications();
-  const { data: health } = useHealth();
-  const unread = notes?.filter((n) => !n.read).length ?? 0;
+  const unread = 0;
+  const [health, setHealth] = useState<HealthData>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const supabase = createBrowserClient();
 

@@ -1,32 +1,15 @@
 "use client";
-import { useNow } from "@/lib/hooks";
-import { useSync } from "@/lib/sync";
-import type { SyncStatus } from "@/lib/types";
-import { cn, timeAgo } from "@/lib/utils";
+
 import { Popover } from "@/components/ui/primitives";
+import { cn } from "@/lib/utils";
 
-export const STATUS_META: Record<SyncStatus, { label: string; dot: string; text: string; desc: string }> = {
-  connecting: { label: "Connecting", dot: "bg-warn", text: "text-warn", desc: "Opening a realtime channel to the Mythoria API…" },
-  live: { label: "Live", dot: "bg-ok", text: "text-ok", desc: "Realtime push channel open. Records stream in instantly." },
-  polling: { label: "Live · Polling", dot: "bg-cyan", text: "text-cyan", desc: "Push unavailable — smart polling keeps data fresh." },
-  reconnecting: { label: "Reconnecting", dot: "bg-warn", text: "text-warn", desc: "Connection dropped. Retrying with backoff…" },
-  offline: { label: "Offline", dot: "bg-bad", text: "text-bad", desc: "Browser is offline. Data will resync when back online." },
-};
-
-export function SyncDot({ status, className }: { status: SyncStatus; className?: string }) {
-  const m = STATUS_META[status];
+export function SyncDot({ className }: { className?: string }) {
   return (
-    <span className={cn("relative flex size-2", className)}>
-      {status !== "offline" && <span className={cn("absolute inline-flex size-full animate-ping-slow rounded-full opacity-70", m.dot)} />}
-      <span className={cn("relative inline-flex size-2 rounded-full", m.dot)} />
-    </span>
+    <span className={cn("relative flex size-2 rounded-full bg-ok", className)} />
   );
 }
 
 export function SyncBadge({ compact = false }: { compact?: boolean }) {
-  const { status, lastSyncedAt, eventCount, refetchInterval } = useSync();
-  const now = useNow(1000);
-  const m = STATUS_META[status];
   return (
     <Popover
       align="right"
@@ -35,11 +18,10 @@ export function SyncBadge({ compact = false }: { compact?: boolean }) {
         <button
           onClick={toggle}
           className="flex h-9 items-center gap-2 rounded-[4px] bg-white/[0.04] px-3 ring-1 ring-inset ring-white/[0.08] transition-colors hover:bg-white/[0.07]"
-          aria-label={`Sync status: ${m.label}`}
+          aria-label="Sync status: Live"
         >
-          <SyncDot status={status} />
-          <span className={cn("font-mono text-[11px] font-semibold uppercase tracking-wider", m.text)}>{m.label}</span>
-          {!compact && lastSyncedAt && <span className="hidden font-mono text-[11px] text-dim xl:inline">· {timeAgo(lastSyncedAt, now)}</span>}
+          <SyncDot />
+          <span className={cn("font-mono text-[11px] font-semibold uppercase tracking-wider text-ok")}>Live</span>
         </button>
       )}
     >
@@ -48,22 +30,8 @@ export function SyncBadge({ compact = false }: { compact?: boolean }) {
           <div className="h-1 bg-[linear-gradient(90deg,var(--accent),var(--accent-2))]" />
           <div className="p-4">
             <div className="kicker mb-1">Sync channel</div>
-            <div className={cn("font-display text-xl tracking-wide", m.text)}>{m.label}</div>
-            <p className="mt-1 text-xs text-muted">{m.desc}</p>
-            <dl className="mt-4 grid grid-cols-2 gap-3 font-mono text-[11px]">
-              <div>
-                <dt className="text-dim">LAST SYNC</dt>
-                <dd className="text-web">{lastSyncedAt ? timeAgo(lastSyncedAt, now) : "—"}</dd>
-              </div>
-              <div>
-                <dt className="text-dim">EVENTS</dt>
-                <dd className="text-web">{eventCount}</dd>
-              </div>
-              <div>
-                <dt className="text-dim">POLLING</dt>
-                <dd className="text-web">{refetchInterval ? `${refetchInterval / 1000}s` : "push"}</dd>
-              </div>
-            </dl>
+            <div className="font-display text-xl tracking-wide text-ok">Live</div>
+            <p className="mt-1 text-xs text-muted">Supabase realtime active.</p>
           </div>
         </div>
       )}

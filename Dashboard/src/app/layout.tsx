@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { AuthGate } from "@/components/auth-gate";
 import { PREFS_BOOT_SCRIPT } from "@/lib/prefs";
-import { Providers } from "@/lib/sync";
 import "./globals.css";
 
 const anton = Anton({ weight: "400", subsets: ["latin"], variable: "--font-anton", display: "swap" });
@@ -27,11 +26,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: PREFS_BOOT_SCRIPT }} />
       </head>
       <body className="antialiased">
-        <Providers>
-          <AuthGate>
-            <AppShell>{children}</AppShell>
-          </AuthGate>
-        </Providers>
+        <AuthGate>
+          <AppShell>{children}</AppShell>
+        </AuthGate>
       </body>
     </html>
   );

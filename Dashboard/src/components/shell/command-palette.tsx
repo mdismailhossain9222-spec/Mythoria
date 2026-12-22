@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, Kbd, Modal } from "@/components/ui/primitives";
 import { exportRows } from "@/lib/export";
 import { getPrefs, setPrefs, type Accent } from "@/lib/prefs";
-import { useMarkNotifications } from "@/lib/queries";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { NAV } from "./nav";
@@ -27,7 +26,6 @@ export function CommandPalette({ open, onClose, onShortcuts }: { open: boolean; 
   const [q, setQ] = useState("");
   const [idx, setIdx] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
-  const markAll = useMarkNotifications();
 
   useEffect(() => {
     if (open) {
@@ -57,12 +55,11 @@ export function CommandPalette({ open, onClose, onShortcuts }: { open: boolean; 
       { id: "a-half", group: "Actions", label: "Toggle halftone texture", icon: Layers, run: () => setPrefs({ halftone: !getPrefs().halftone }) },
       { id: "a-motion", group: "Actions", label: "Toggle reduced motion", icon: Sparkles, run: () => setPrefs({ motion: getPrefs().motion === "full" ? "reduced" : "full" }) },
       { id: "a-side", group: "Actions", label: "Toggle sidebar", hint: "[", icon: PanelLeftClose, run: () => setPrefs({ sidebarCollapsed: !getPrefs().sidebarCollapsed }) },
-      { id: "a-read", group: "Actions", label: "Mark all notifications read", icon: CheckCheck, run: () => markAll.mutate({ ids: "all" }) },
       { id: "a-keys", group: "Actions", label: "Keyboard shortcuts", hint: "?", icon: Keyboard, run: onShortcuts },
     ];
     const base = [...nav, ...actions].filter((i) => match(`${i.label} ${i.group}`));
     return base;
-  }, [q, router, markAll, onShortcuts]);
+  }, [q, router, onShortcuts]);
 
   useEffect(() => setIdx(0), [q]);
   useEffect(() => {
