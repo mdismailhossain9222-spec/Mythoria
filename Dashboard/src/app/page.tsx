@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { OverviewView } from "@/components/views/overview-view";
+import OverviewView from "@/components/views/overview-view";
 
 export const metadata: Metadata = { title: { absolute: "Mythoria Dashboard" } };
 

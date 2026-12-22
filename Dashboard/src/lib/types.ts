@@ -1,7 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-// Mythoria domain types — shared by demo + live data sources.
-// When wiring the real Cloudflare API, make the API return these
-// shapes (or map them inside src/lib/api.ts → liveSource).
+// Mythoria domain types — live data from Supabase.
 // ─────────────────────────────────────────────────────────────
 
 export type SyncStatus = "connecting" | "live" | "polling" | "reconnecting" | "offline";
@@ -29,14 +27,13 @@ export interface User {
 }
 
 export type EntryStatus = "published" | "draft" | "review" | "archived" | "flagged";
-export type EntryType = "Lore" | "Character" | "Artifact" | "Realm" | "Quest" | "Chronicle";
+export type EntryType = "Lore" | "Character" | "Artifact" | "Quest" | "Chronicle";
 
 export interface Entry {
   id: string;
   title: string;
   type: EntryType;
   status: EntryStatus;
-  realm: string;
   authorId: string;
   authorName: string;
   authorHue: number;
@@ -145,7 +142,6 @@ export interface Analytics {
   totals: Omit<DailyPoint, "date">;
   previous: Omit<DailyPoint, "date">;
   byType: NamedValue[];
-  byRealm: NamedValue[];
   byStatus: NamedValue[];
   byChannel: NamedValue[];
 }

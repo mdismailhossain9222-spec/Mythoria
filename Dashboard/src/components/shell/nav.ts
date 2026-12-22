@@ -1,4 +1,4 @@
-import { LayoutDashboard, Settings, ShoppingBag, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, Settings, ShoppingBag, FileText, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -13,6 +13,7 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard, hotkey: "h", issue: "#01", section: "main", blurb: "Mission control" },
   { href: "/orders", label: "Orders", icon: ShoppingBag, hotkey: "o", issue: "#03", section: "main", blurb: "Revenue stream" },
+  { href: "/audit", label: "Audit", icon: FileText, hotkey: "a", issue: "#09", section: "main", blurb: "Status changes log" },
   { href: "/settings", label: "Settings", icon: Settings, hotkey: "s", issue: "#08", section: "system", blurb: "Config & theme" },
 ];
 
