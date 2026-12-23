@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import { PageHeader } from "@/components/ui/primitives";
-import { Button, Panel, Input, StatusPill, EmptyState } from "@/components/ui/primitives";
+import { Button, Drawer, Panel, Input, StatusPill, EmptyState } from "@/components/ui/primitives";
 import { createBrowserClient } from "@/lib/supabase/client";
 
 type Order = {
@@ -63,6 +63,7 @@ export default function OrdersView() {
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState(false);
   const [undoBar, setUndoBar] = useState<{ orderId: string; orderNumber: string; oldStatus: Order["status"]; newStatus: Order["status"] } | null>(null);
+  const [openDrawer, setOpenDrawer] = useState<Order | null>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   // Load orders
@@ -242,7 +243,7 @@ export default function OrdersView() {
               </thead>
               <tbody>
                 {filtered.map((row) => (
-                  <tr key={row.id} className="border-b border-white/[0.04]">
+                  <tr key={row.id} className="border-b border-white/[0.04] cursor-pointer hover:bg-white/[0.02]" onClick={() => setOpenDrawer(row)}>
                     <td className="px-3 py-3 font-mono text-white">{row.order_number}</td>
                     <td className="px-3 py-3">
                       <div className="font-medium">{row.customer_name}</div>
@@ -304,6 +305,86 @@ export default function OrdersView() {
           </div>
         </Panel>
       )}
+
+      <Drawer
+        open={Boolean(openDrawer)}
+        onClose={() => setOpenDrawer(null)}
+        kicker={`Order · ${openDrawer ? openDrawer.order_number : ""}`}
+        title={openDrawer?.order_number}
+        footer={
+          openDrawer && (
+            <>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => handleStatusChange(openDrawer, openDrawer.status === "shipped" ? "delivered" : "shipped")}
+                disabled={openDrawer.status === "delivered"}
+              >
+                <span className="flex items-center gap-1">Mark {openDrawer.status === "shipped" ? "Delivered" : "Shipped"}</span>
+              </Button>
+            </>
+          )
+        }
+        width="max-w-lg"
+      >
+        {openDrawer && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="bg-white/[0.03] rounded-[3px] p-3">
+                <div className="kicker text-[9px]">Status</div>
+                <div className="font-mono text-sm">{openDrawer.status}</div>
+              </div>
+              <div className="bg-white/[0.03] rounded-[3px] p-3">
+                <div className="kicker text-[9px]">Created</div>
+                <div className="font-mono text-sm">{formatDate(openDrawer.created_at)}</div>
+              </div>
+              <div className="bg-white/[0.03] rounded-[3px] p-3">
+                <div className="kicker text-[9px]">Customer</div>
+                <div className="font-mono text-sm">{openDrawer.customer_name}</div>
+              </div>
+              <div className="bg-white/[0.03] rounded-[3px] p-3">
+                <div className="kicker text-[9px]">Phone</div>
+                <div className="font-mono text-sm">{openDrawer.phone}</div>
+              </div>
+            </div>
+            <div className="bg-white/[0.03] rounded-[3px] p-4">
+              <div className="kicker text-[9px] mb-2">Address</div>
+              <div className="font-mono text-sm">{openDrawer.district} — {openDrawer.address}</div>
+            </div>
+            {openDrawer.note && (
+              <div className="bg-white/[0.03] rounded-[3px] p-4">
+                <div className="kicker text-[9px] mb-2">Note</div>
+                <div className="font-mono text-sm">{openDrawer.note}</div>
+              </div>
+            )}
+            <div className="bg-white/[0.03] rounded-[3px] p-4">
+              <div className="kicker text-[9px] mb-2">Items</div>
+              <ul className="space-y-1 text-sm">
+                {openDrawer.items.map((it) => (
+                  <li key={it.id} className="flex justify-between border-b border-white/10 py-2">
+                    <span>{it.name}</span>
+                    <span className="font-mono">{it.quantity} × ৳{it.unitPriceBdt}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="border-t border-white/[0.06] pt-4 flex justify-between gap-4">
+              <div>
+                <div className="kicker text-[9px]">Subtotal</div>
+                <div className="font-mono text-sm">{formatBdt(openDrawer.subtotal_bdt)}</div>
+              </div>
+              <div>
+                <div className="kicker text-[9px]">Delivery</div>
+                <div className="font-mono text-sm">{formatBdt(openDrawer.delivery_fee_bdt)}</div>
+              </div>
+              <div className="font-semibold text-accent">
+                <div className="kicker text-[9px]">Total</div>
+                <div className="font-display text-sm tracking-wide">{formatBdt(openDrawer.total_bdt)}</div>
+              </div>
+            </div>
+          </div>
+        )}
+      </Drawer>
     </div>
   );
 }
