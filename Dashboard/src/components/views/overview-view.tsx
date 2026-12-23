@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui/primitives";
 import { Panel, StatusPill, EmptyState } from "@/components/ui/primitives";
 import { createBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { Sparkline } from "@/components/widgets/sparkline";
 
 type Order = {
   id: string;
