@@ -73,7 +73,7 @@ export default function AuditView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader issue="Issue #09 · Audit" title="Audit Log" description="Status changes and admin actions on orders." />
+      <PageHeader issue="THE LORE VAULT" title="Audit" description="Status changes and admin actions on orders." />
 
       {error && (
         <Panel className="mb-4 notch cut p-4 bg-warn/10 border border-warn/30">
