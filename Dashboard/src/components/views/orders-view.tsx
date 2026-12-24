@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { PageHeader } from "@/components/ui/primitives";
-import { Button, Drawer, Panel, Input, StatusPill, EmptyState } from "@/components/ui/primitives";
+import { Button, Drawer, Panel, StatusPill, EmptyState } from "@/components/ui/primitives";
 import { createBrowserClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
 
 type Order = {
   id: string;
@@ -32,6 +33,15 @@ const ALLOWED_STATUSES: Order["status"][] = [
   "delivered",
   "cancelled",
 ];
+
+const STATUS_LABELS: Record<Order["status"], string> = {
+  payment_pending_verification: "Pending Verification",
+  payment_verified: "Verified",
+  cod_pending: "COD Pending",
+  shipped: "Shipped",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
 
 function formatBdt(n: number): string {
   return "৳" + n.toLocaleString("en-US");
@@ -65,6 +75,12 @@ export default function OrdersView() {
   const [undoBar, setUndoBar] = useState<{ orderId: string; orderNumber: string; oldStatus: Order["status"]; newStatus: Order["status"] } | null>(null);
   const [openDrawer, setOpenDrawer] = useState<Order | null>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+
+  // /orders?q= support
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) setSearch(q);
+  }, []);
 
   // Load orders
   useEffect(() => {
@@ -114,6 +130,7 @@ export default function OrdersView() {
   const filtered = orders.filter(
     (o) =>
       o.order_number.toLowerCase().includes(search.toLowerCase()) ||
+      o.customer_name.toLowerCase().includes(search.toLowerCase()) ||
       o.phone.toLowerCase().includes(search.toLowerCase())
   );
 
@@ -188,12 +205,18 @@ export default function OrdersView() {
     setUndoBar(null);
   }
 
+  // Summary tiles from real data
+  const totalOrders = orders.length;
+  const totalValue = orders.reduce((s, o) => s + o.total_bdt, 0);
+  const avgOrder = totalOrders > 0 ? totalValue / totalOrders : 0;
+  const needsAction = orders.filter((o) => o.status === "payment_pending_verification").length;
+
   return (
     <div className="space-y-6">
       <PageHeader
         issue="Issue #03 · Orders"
-        title="Orders"
-        description="Mythoria orders management."
+        title="Cash Register"
+        description="Every purchase across Mythoria — live. Refund, fulfil and export in a couple of clicks."
         actions={
           <div className="flex items-center gap-2">
             <span className={cn("flex items-center gap-1.5 px-2 py-1 rounded-[3px] text-xs font-mono", live ? "bg-ok/15 text-ok" : "bg-warn/15 text-warn")}>
@@ -210,13 +233,35 @@ export default function OrdersView() {
         </Panel>
       )}
 
+      {/* Summary tiles */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Panel className="notch cut p-4">
+          <div className="kicker text-[9.5px]">Total Orders</div>
+          <div className="mt-1 font-display text-3xl tracking-wide tabular-nums">{loading ? "—" : totalOrders}</div>
+        </Panel>
+        <Panel className="notch cut p-4">
+          <div className="kicker text-[9.5px]">Total Value</div>
+          <div className="mt-1 font-display text-3xl tracking-wide tabular-nums">{loading ? "—" : formatBdt(totalValue)}</div>
+        </Panel>
+        <Panel className="notch cut p-4">
+          <div className="kicker text-[9.5px]">Avg Order</div>
+          <div className="mt-1 font-display text-3xl tracking-wide tabular-nums">{loading ? "—" : formatBdt(avgOrder)}</div>
+        </Panel>
+        <Panel className="notch cut p-4">
+          <div className="kicker text-[9.5px]">Needs Action</div>
+          <div className="mt-1 font-display text-3xl tracking-wide tabular-nums text-warn">{loading ? "—" : needsAction}</div>
+        </Panel>
+      </div>
+
+      {/* Orders table with per-row status select */}
       <Panel className="notch cut">
-        <div className="p-4 border-b border-white/[0.06]">
-          <Input
+        <div className="p-4 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+          <div className="kicker">Orders</div>
+          <input
             placeholder="Search order number or phone…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="max-w-sm"
+            className="h-9 w-full max-w-sm rounded-[4px] bg-white/[0.04] px-3 text-sm outline-none ring-1 ring-inset ring-white/[0.08] placeholder:text-dim focus:ring-accent/60"
             aria-label="Search orders"
           />
         </div>
@@ -271,15 +316,16 @@ export default function OrdersView() {
                       <StatusPill value={row.status} />
                     </td>
                     <td className="px-3 py-3 text-muted">{formatDate(row.created_at)}</td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
                       <select
                         value={row.status}
                         onChange={(e) => handleStatusChange(row, e.target.value as Order["status"])}
                         className="h-8 w-full rounded-[4px] bg-white/[0.04] px-2 text-sm outline-none ring-1 ring-inset ring-white/[0.08] focus:ring-accent/60"
+                        aria-label="Order status"
                       >
                         {ALLOWED_STATUSES.map((s) => (
                           <option key={s} value={s}>
-                            {s}
+                            {STATUS_LABELS[s]}
                           </option>
                         ))}
                       </select>
@@ -297,7 +343,7 @@ export default function OrdersView() {
           <div className="p-4 flex items-center justify-between gap-4">
             <div className="text-sm">
               Status of <span className="font-mono font-semibold">{undoBar.orderNumber}</span> changed to{" "}
-              <span className="font-semibold">{undoBar.newStatus}</span>
+              <span className="font-semibold">{STATUS_LABELS[undoBar.newStatus]}</span>
             </div>
             <Button variant="subtle" size="sm" onClick={handleUndo}>
               Undo
@@ -387,9 +433,4 @@ export default function OrdersView() {
       </Drawer>
     </div>
   );
-}
-
-// local cn helper (inline to avoid extra import)
-function cn(...classes: (string | undefined | null | false)[]) {
-  return classes.filter(Boolean).join(" ");
 }
