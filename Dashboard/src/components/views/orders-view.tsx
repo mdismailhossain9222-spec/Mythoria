@@ -58,6 +58,15 @@ function fmtBdt(n: number | null | undefined): string {
   return `৳${Math.round(Number(n) || 0).toLocaleString("en-US")}`;
 }
 
+function paymentLabel(m: string | null): string {
+  const k = (m ?? "").toLowerCase();
+  if (!k) return "Unknown";
+  if (k === "cod") return "Cash on delivery";
+  if (k === "bkash") return "bKash";
+  if (k === "nagad") return "Nagad";
+  return k.charAt(0).toUpperCase() + k.slice(1);
+}
+
 function fmtDateTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
@@ -244,7 +253,20 @@ export default function OrdersView() {
 
       <Drawer open={!!openDrawer} onClose={() => setOpenDrawer(null)} title={openDrawer?.order_number ?? ""} kicker="Order Detail">
         <div className="p-4">
-           {/* Detailed view here */}
+          {openDrawer && (
+            <div>
+              <h2 className="font-display text-[26px] leading-none text-[var(--color-web)]">{openDrawer.order_number}</h2>
+              <p className="font-mono text-[10px] text-[var(--color-dim)]">
+                {fmtDateTime(openDrawer.created_at)} · {timeAgo(openDrawer.created_at)}
+              </p>
+              <p className="mt-2 text-[12px] text-[var(--color-muted)]">
+                Customer: {openDrawer.customer_name ?? "Guest"} | Phone: {openDrawer.phone ?? "—"}
+              </p>
+              <p className="mt-2 text-[12px] text-[var(--color-muted)]">
+                District: {openDrawer.district ?? "—"} | Address: {openDrawer.address ?? "—"}
+              </p>
+            </div>
+          )}
         </div>
       </Drawer>
     </div>
