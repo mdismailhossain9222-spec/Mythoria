@@ -311,3 +311,20 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .no-scrollbar {
   scrollbar-width: none;
 }
+
+/* WP-A: backup class parity */
+.halftone-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.35;
+  background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1.4px);
+  background-size: 7px 7px;
+  mask-image: radial-gradient(ellipse at 0% 0%, black 0%, transparent 45%), radial-gradient(ellipse at 100% 100%, black 0%, transparent 40%);
+  mask-composite: add;
+}
+[data-halftone="false"] .halftone-layer,
+[data-halftone="false"] .halftone::before {
+  display: none;
+}
