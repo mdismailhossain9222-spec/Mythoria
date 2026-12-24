@@ -1,44 +1,105 @@
-"use client";
-import { fmtCompact, fmtCurrency, fmtDate } from "@/lib/utils";
+// Mythoria dashboard chart kit — shared recharts styling + formatters.
+// Pure presentation helpers; no data fetching, no mock data.
 
-export const CHART_COLORS = ["var(--accent)", "var(--accent-2)", "#ff3ea5", "#22e3ff", "#ffb020", "#2ee6a6", "#a78bfa", "#8d92ab"];
+export const CHART_COLORS = [
+  "var(--accent)",
+  "var(--accent-2)",
+  "#ffb020",
+  "#22e3ff",
+  "#2ee6a6",
+  "#ff3ea5",
+  "#2d8cff",
+  "#8d92ab",
+];
 
 export const axisProps = {
-  stroke: "rgba(238,241,248,0.35)",
-  tick: { fill: "#5d627a", fontSize: 10.5, fontFamily: "var(--font-jetbrains)" },
+  stroke: "rgba(255,255,255,0.14)",
+  tick: { fill: "#8d92ab", fontSize: 11, fontFamily: "var(--font-jetbrains)" },
   tickLine: false,
   axisLine: false,
 } as const;
 
-export const gridProps = { stroke: "rgba(255,255,255,0.05)", strokeDasharray: "3 6", vertical: false } as const;
+export const gridProps = {
+  stroke: "rgba(255,255,255,0.06)",
+  strokeDasharray: "3 3",
+  vertical: false,
+} as const;
 
-interface TooltipLike {
-  active?: boolean;
-  payload?: ReadonlyArray<{ name?: string | number; value?: unknown; color?: string; dataKey?: unknown; payload?: unknown }>;
-  label?: string | number;
+function dayFromKey(key: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 }
 
-export function ChartTooltip(props: TooltipLike & { currencyKeys?: string[]; dateLabel?: boolean }) {
-  const { active, payload, label, currencyKeys = [], dateLabel = true } = props;
-  if (!active || !payload?.length) return null;
+export function fmtDayLabel(key: string) {
+  const d = dayFromKey(key);
+  if (!d) return key;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+export function tickDate(key: string) {
+  const d = dayFromKey(key);
+  if (!d) return key;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+export function fmtMoney(n: number) {
+  return `৳${Math.round(Number(n) || 0).toLocaleString("en-US")}`;
+}
+
+export function tickMoney(v: number) {
+  const n = Number(v) || 0;
+  if (Math.abs(n) >= 1000000) return `৳${(n / 1000000).toFixed(1)}M`;
+  if (Math.abs(n) >= 1000) return `৳${(n / 1000).toFixed(1)}K`;
+  return `৳${Math.round(n)}`;
+}
+
+export function tickCompact(v: number) {
+  const n = Number(v) || 0;
+  if (Math.abs(n) >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
+  if (Math.abs(n) >= 1000) return `${(n / 1000).toFixed(1)}K`;
+  return `${Math.round(n)}`;
+}
+
+type TooltipRow = {
+  name?: string | number;
+  value?: number | string;
+  color?: string;
+  dataKey?: string | number;
+};
+
+export function ChartTooltip({
+  active,
+  payload,
+  label,
+  dateLabel = false,
+  currency = false,
+  valueName,
+}: {
+  active?: boolean;
+  payload?: TooltipRow[];
+  label?: string | number;
+  dateLabel?: boolean;
+  currency?: boolean;
+  valueName?: string;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const heading = dateLabel ? fmtDayLabel(String(label ?? "")) : String(label ?? "");
   return (
-    <div className="min-w-40 rounded-[4px] border border-white/10 bg-panel-2/95 px-3 py-2.5 shadow-[4px_4px_0_0_rgba(0,0,0,0.8)] backdrop-blur-xl">
-      {label !== undefined && <div className="kicker mb-1.5 text-[9.5px]">{dateLabel && typeof label === "string" && /^\d{4}-\d{2}-\d{2}$/.test(label) ? fmtDate(`${label}T12:00:00`, { weekday: "short", month: "short", day: "numeric" }) : label}</div>}
-      {payload.map((p, i) => {
-        const key = String(p.dataKey ?? p.name);
-        const v = Number(p.value ?? 0);
+    <div className="rounded-md border border-white/10 bg-[#0b0c13]/95 px-3 py-2 shadow-xl">
+      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8d92ab]">{heading}</p>
+      {payload.map((row, i) => {
+        const name = valueName ?? String(row.name ?? row.dataKey ?? "value");
+        const val = Number(row.value) || 0;
+        const swatch = typeof row.color === "string" && row.color.length > 0 ? row.color : "var(--accent)";
         return (
-          <div key={i} className="flex items-center gap-2 text-xs">
-            <span className="size-2 rounded-[1px]" style={{ background: p.color }} />
-            <span className="flex-1 capitalize text-muted">{String(p.name ?? key)}</span>
-            <span className="font-mono font-semibold text-web">{currencyKeys.includes(key) ? fmtCurrency(v) : v.toLocaleString("en-US")}</span>
-          </div>
+          <p key={i} className="mt-1 flex items-center gap-2 font-mono text-[11px] text-[#eef1f8]">
+            <span className="h-2 w-2 rounded-full" style={{ background: swatch }} />
+            <span className="text-[#8d92ab]">{name}</span>
+            <span className="ml-auto">{currency ? fmtMoney(val) : val.toLocaleString("en-US")}</span>
+          </p>
         );
       })}
     </div>
   );
 }
-
-export const tickDate = (v: string) => fmtDate(`${v}T12:00:00`, { month: "short", day: "numeric" });
-export const tickCompact = (v: number) => fmtCompact(v);
-export const tickMoney = (v: number) => `$${fmtCompact(v)}`;

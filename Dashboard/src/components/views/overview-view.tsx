@@ -1,432 +1,722 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import { PageHeader } from "@/components/ui/primitives";
-import { Panel, StatusPill, EmptyState } from "@/components/ui/primitives";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase/client";
-import { cn } from "@/lib/utils";
-import { KpiCard } from "@/components/widgets/kpi-card";
+import {
+  Button,
+  EmptyState,
+  PageHeader,
+  Panel,
+  PanelHeader,
+  Pill,
+  Segmented,
+  Skeleton,
+} from "@/components/ui/primitives";
+import { AnimatedNumber } from "@/components/ui/animated-number";
+import { Sparkline } from "@/components/ui/sparkline";
 import { SpiderSense } from "@/components/widgets/spider-sense";
-import { ActivityFeed } from "@/components/widgets/activity-feed";
-import { Sparkline } from "@/components/widgets/sparkline";
 
-type Order = {
+const TrafficChart = dynamic(() => import("@/components/charts/traffic-chart"), {
+  ssr: false,
+  loading: () => <Skeleton className="h-full w-full" />,
+});
+
+const AnalyticsPanel = dynamic(() => import("@/components/views/analytics-panel"), {
+  ssr: false,
+  loading: () => (
+    <div className="space-y-4">
+      <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-64 w-full" />
+    </div>
+  ),
+});
+
+type OrderRow = {
   id: string;
   order_number: string;
-  customer_name: string;
+  customer_name: string | null;
   status: string;
-  total_bdt: number;
-  payment_method: string;
-  district: string;
+  total_bdt: number | null;
+  payment_method: string | null;
+  district: string | null;
   created_at: string;
 };
 
 type AuditRow = {
   id: string;
-  order_id: string;
-  field: string;
+  order_id: string | null;
+  field: string | null;
   old_value: string | null;
   new_value: string | null;
-  changed_by: string;
+  changed_by: string | null;
   created_at: string;
 };
 
-function formatBdt(n: number): string {
-  return "৳" + n.toLocaleString("en-US");
+type ViewMode = "overview" | "analytics";
+type MetricKey = "revenue" | "orders" | "avg";
+type SeriesPoint = { date: string; revenue: number; orders: number; avg: number };
+
+const STATUS_ORDER = [
+  "payment_pending_verification",
+  "payment_verified",
+  "cod_pending",
+  "shipped",
+  "delivered",
+  "cancelled",
+] as const;
+
+const STATUS_LABEL: Record<string, string> = {
+  payment_pending_verification: "Verify",
+  payment_verified: "Verified",
+  cod_pending: "COD",
+  shipped: "Shipped",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
+
+const STATUS_TONE: Record<string, string> = {
+  payment_pending_verification: "amber",
+  payment_verified: "green",
+  cod_pending: "blue",
+  shipped: "cyan",
+  delivered: "green",
+  cancelled: "red",
+};
+
+const AVATAR_HUES = ["#ff1f3d", "#2d8cff", "#ffb020", "#22e3ff", "#2ee6a6", "#ff3ea5", "#8d92ab"];
+
+function formatBdt(n: number | null | undefined) {
+  return `৳${Math.round(Number(n) || 0).toLocaleString("en-US")}`;
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
+function dayKeyOf(d: Date) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function buildSeries(orders: OrderRow[], days: number): SeriesPoint[] {
+  const today = new Date();
+  const keys: string[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    keys.push(dayKeyOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() - i)));
+  }
+  const bucket = new Map<string, { revenue: number; orders: number }>();
+  for (const k of keys) bucket.set(k, { revenue: 0, orders: 0 });
+  for (const o of orders) {
+    const t = new Date(o.created_at);
+    if (Number.isNaN(t.getTime())) continue;
+    const b = bucket.get(dayKeyOf(t));
+    if (!b) continue;
+    b.revenue += Number(o.total_bdt) || 0;
+    b.orders += 1;
+  }
+  return keys.map((k) => {
+    const b = bucket.get(k) ?? { revenue: 0, orders: 0 };
+    return { date: k, revenue: b.revenue, orders: b.orders, avg: b.orders > 0 ? b.revenue / b.orders : 0 };
   });
 }
 
-function formatDayKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+function timeAgo(iso: string, now: number) {
+  if (!now) return "—";
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "—";
+  const s = Math.max(0, Math.floor((now - t) / 1000));
+  if (s < 60) return "JUST NOW";
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}M AGO`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}H AGO`;
+  return `${Math.floor(h / 24)}D AGO`;
 }
 
-function sparklineSVG(points: number[], width = 64, height = 20, color = "currentColor"): string {
-  if (!points.length || points.every((p) => p === 0)) return "";
-  const max = Math.max(...points);
-  const min = Math.min(...points);
-  const range = max - min || 1;
-  const stepX = width / (points.length - 1 || 1);
-  const path = points
-    .map((p, i) => {
-      const x = i * stepX;
-      const y = height - ((p - min) / range) * (height - 4) - 2;
-      return `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
-    })
-    .join(" ");
-  return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="${path}" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/></svg>`;
+function initialsOf(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "AD";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function areaChartSVG(points: number[], width: number, height: number, color: string): string {
-  if (!points.length) return "";
-  const max = Math.max(...points);
-  const min = Math.min(...points);
-  const range = max - min || 1;
-  const stepX = width / (points.length - 1 || 1);
-  const line = points
-    .map((p, i) => {
-      const x = i * stepX;
-      const y = height - 4 - ((p - min) / range) * (height - 10);
-      return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
-  return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="${line} L${width},${height} L0,${height} Z" fill="url(#area-fill)"/><path d="${line}" fill="none" stroke="${color}" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><defs><linearGradient id="area-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="${color}" stopOpacity="0.45"/><stop offset="100%" stopColor="${color}" stopOpacity="0"/></linearGradient></defs></svg>`;
+function hueOf(key: string) {
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return AVATAR_HUES[h % AVATAR_HUES.length];
+}
+
+function greeting(hour: number) {
+  if (hour < 5) return "Late watch";
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+function paymentLabel(m: string | null) {
+  const k = (m ?? "").toLowerCase();
+  if (!k) return "Unknown";
+  if (k === "cod") return "Cash on delivery";
+  if (k === "bkash") return "bKash";
+  if (k === "nagad") return "Nagad";
+  return k.charAt(0).toUpperCase() + k.slice(1);
+}
+
+function StatusChip({ status }: { status: string }) {
+  return (
+    <Pill tone={(STATUS_TONE[status] ?? "gray") as any} dot>
+      {STATUS_LABEL[status] ?? status}
+    </Pill>
+  );
+}
+
+function DeltaChip({ delta }: { delta: number | null }) {
+  if (delta === null) {
+    return <span className="mb-0.5 font-mono text-[10px] text-[var(--color-dim)]">— no prior data</span>;
+  }
+  return (
+    <span
+      className="mb-0.5 inline-flex items-center gap-0.5 font-mono text-[10px]"
+      style={{ color: delta >= 0 ? "#2ee6a6" : "#ff4d6d" }}
+    >
+      {delta >= 0 ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />}
+      {Math.abs(delta).toFixed(1)}%
+    </span>
+  );
+}
+
+function HeroCell({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-[10px] border border-white/10 bg-white/[0.03] px-3 py-2.5">
+      <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--color-dim)]">{label}</p>
+      <p className="mt-1 font-display text-[18px] leading-none text-[var(--color-web)]">{value}</p>
+    </div>
+  );
+}
+
+function StatCard({
+  index,
+  label,
+  value,
+  format,
+  caption,
+  series,
+  barPct,
+  delta,
+}: {
+  index: string;
+  label: string;
+  value: number;
+  format: (n: number) => string;
+  caption: string;
+  series?: number[];
+  barPct?: number;
+  delta?: number | null;
+}) {
+  return (
+    <Panel cut notch halftone className="relative p-5">
+      <span className="pointer-events-none absolute right-3 top-2 font-display text-[44px] leading-none text-white/5">
+        {index}
+      </span>
+      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--color-dim)]">{label}</p>
+      <div className="mt-2 flex items-end gap-2">
+        <span className="font-display text-[26px] leading-none text-[var(--color-web)]">
+          <AnimatedNumber value={value} format={format} />
+        </span>
+        {delta !== undefined && <DeltaChip delta={delta} />}
+      </div>
+      {series && series.length > 0 ? (
+        <div className="mt-3">
+          <Sparkline data={series} className="h-11 w-full" />
+        </div>
+      ) : barPct !== undefined ? (
+        <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+          <div
+            className="h-full rounded-full"
+            style={{ width: `${Math.max(0, Math.min(100, barPct * 100)).toFixed(1)}%`, background: "var(--accent)" }}
+          />
+        </div>
+      ) : null}
+      <p className="mt-2 font-mono text-[10px] text-[var(--color-dim)]">{caption}</p>
+    </Panel>
+  );
 }
 
 export default function OverviewView() {
-  const supabase = createBrowserClient();
-
-  const [orders, setOrders] = useState<Order[]>([]);
+  const router = useRouter();
+  const [orders, setOrders] = useState<OrderRow[]>([]);
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const barsRef = useRef<(HTMLDivElement | null)[]>([]);
+  const [nowMs, setNowMs] = useState(0);
+  const [view, setView] = useState<ViewMode>("overview");
+  const [metric, setMetric] = useState<MetricKey>("revenue");
 
   useEffect(() => {
-    let mounted = true;
-    async function load() {
-      setLoading(true);
-      setError(null);
-      const { data: oData, error: oErr } = await supabase
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("view") === "analytics") setView("analytics");
+  }, []);
+
+  useEffect(() => {
+    const supabase = createBrowserClient();
+    let active = true;
+
+    const loadOrders = async () => {
+      const { data } = await supabase
         .from("orders")
         .select("id, order_number, customer_name, status, total_bdt, payment_method, district, created_at")
         .order("created_at", { ascending: false });
-      const { data: aData, error: aErr } = await supabase
+      if (active) {
+        setOrders((data as OrderRow[] | null) ?? []);
+        setLoading(false);
+      }
+    };
+
+    const loadAudit = async () => {
+      const { data } = await supabase
         .from("admin_audit")
         .select("id, order_id, field, old_value, new_value, changed_by, created_at")
         .order("created_at", { ascending: false })
         .limit(100);
-      if (!mounted) return;
-      if (oErr) {
-        setError(oErr.message);
-        setOrders([]);
-      } else {
-        setOrders(oData ?? []);
-      }
-      if (aErr) {
-        setAudit([]);
-      } else {
-        setAudit(aData ?? []);
-      }
-      setLoading(false);
-    }
-    load();
-
-    const channel = supabase.channel("overview-orders").on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "orders" },
-      () => load()
-    );
-    return () => {
-      mounted = false;
-      supabase.removeChannel(channel);
+      if (active) setAudit((data as AuditRow[] | null) ?? []);
     };
-  }, [supabase]);
 
-  // ---- Derived from real orders ----
+    void loadOrders();
+    void loadAudit();
+
+    const channel = supabase
+      .channel("overview-orders")
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => {
+        void loadOrders();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "admin_audit" }, () => {
+        void loadAudit();
+      })
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, []);
+
+  const goView = useCallback((next: ViewMode) => {
+    setView(next);
+    window.history.replaceState(null, "", next === "analytics" ? "/?view=analytics" : "/");
+  }, []);
+
   const total = orders.length;
-  const needVerification = orders.filter((o) => o.status === "payment_pending_verification").length;
-  const codPending = orders.filter((o) => o.status === "cod_pending").length;
-  const delivered = orders.filter((o) => o.status === "delivered").length;
-  const orderValue = orders.reduce((sum, o) => sum + o.total_bdt, 0);
+  const needVerification = useMemo(
+    () => orders.filter((o) => o.status === "payment_pending_verification").length,
+    [orders]
+  );
+  const codPending = useMemo(() => orders.filter((o) => o.status === "cod_pending").length, [orders]);
+  const delivered = useMemo(() => orders.filter((o) => o.status === "delivered").length, [orders]);
 
-  // 14-day chart data - local date keys only
-  const dayMap = new Map<string, number>();
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  for (let i = 13; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    dayMap.set(formatDayKey(d), 0);
-  }
-  for (const o of orders) {
-    const day = o.created_at.slice(0, 10);
-    if (dayMap.has(day)) dayMap.set(day, (dayMap.get(day) ?? 0) + 1);
-  }
-  const chartDays = Array.from(dayMap.entries());
-  const chartTotal = chartDays.reduce((sum, [, c]) => sum + c, 0);
-  const maxCount = Math.max(1, ...chartDays.map(([, c]) => c));
+  const orderValue = useMemo(
+    () => orders.reduce((sum, o) => sum + (Number(o.total_bdt) || 0), 0),
+    [orders]
+  );
 
-  // Status distribution for spider-sense (6 real statuses)
-  const statusOrder = ["payment_pending_verification", "payment_verified", "cod_pending", "shipped", "delivered", "cancelled"];
-  const statusCounts: Record<string, number> = {};
-  for (const s of statusOrder) statusCounts[s] = 0;
-  for (const o of orders) statusCounts[o.status] = (statusCounts[o.status] ?? 0) + 1;
+  const series30 = useMemo(() => buildSeries(orders, 30), [orders]);
+  const series60 = useMemo(() => buildSeries(orders, 60), [orders]);
+  const last7 = series30.slice(-7);
+  const prev7 = series60.slice(-14, -7);
+  const last7Orders = last7.reduce((s, p) => s + p.orders, 0);
+  const last7Revenue = last7.reduce((s, p) => s + p.revenue, 0);
+  const prev7Orders = prev7.reduce((s, p) => s + p.orders, 0);
+  const prev7Revenue = prev7.reduce((s, p) => s + p.revenue, 0);
+  const last7Avg = last7Orders > 0 ? last7Revenue / last7Orders : 0;
 
-  const axes = [
-    { label: "PENDING VERIF", value: total ? statusCounts.payment_pending_verification / total : 0, display: String(statusCounts.payment_pending_verification) },
-    { label: "VERIFIED", value: total ? statusCounts.payment_verified / total : 0, display: String(statusCounts.payment_verified) },
-    { label: "COD", value: total ? statusCounts.cod_pending / total : 0, display: String(statusCounts.cod_pending) },
-    { label: "SHIPPED", value: total ? statusCounts.shipped / total : 0, display: String(statusCounts.shipped) },
-    { label: "DELIVERED", value: total ? statusCounts.delivered / total : 0, display: String(statusCounts.delivered) },
-    { label: "CANCELLED", value: total ? statusCounts.cancelled / total : 0, display: String(statusCounts.cancelled) },
-  ];
+  const districts = useMemo(
+    () => new Set(orders.map((o) => (o.district ?? "").trim()).filter(Boolean)).size,
+    [orders]
+  );
 
-  // Payment split
-  const paymentMethods: Record<string, number> = {};
-  for (const o of orders) paymentMethods[o.payment_method] = (paymentMethods[o.payment_method] ?? 0) + 1;
-  const paymentEntries = Object.entries(paymentMethods).sort((a, b) => b[1] - a[1]);
+  const statusCounts = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const o of orders) m[o.status] = (m[o.status] ?? 0) + 1;
+    return m;
+  }, [orders]);
 
-  // Top districts (top 5)
-  const districtCounts: Record<string, number> = {};
-  for (const o of orders) districtCounts[o.district] = (districtCounts[o.district] ?? 0) + 1;
-  const topDistricts = Object.entries(districtCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const paymentRows = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const o of orders) {
+      const k = o.payment_method ?? "unknown";
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
+    return Array.from(m.entries())
+      .map(([method, count]) => ({ method, count }))
+      .sort((a, b) => b.count - a.count);
+  }, [orders]);
 
-  // Recent orders (last 5)
+  const districtRows = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const o of orders) {
+      const k = (o.district ?? "").trim() || "Unknown";
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
+    return Array.from(m.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+  }, [orders]);
+
   const recent = orders.slice(0, 5);
 
-  // Activity feed (latest 8 audit joined to order_number)
-  const orderMap = new Map<string, string>();
-  for (const o of orders) orderMap.set(o.id, o.order_number);
-  const activity = audit
-    .map((a) => ({
-      id: a.id,
-      actorName: a.changed_by ?? "Admin",
-      action: "changed status",
-      targetLabel: orderMap.get(a.order_id) ?? a.order_id.slice(0, 8),
-      createdAt: a.created_at,
-      severity: "info" as const,
-      location: a.field,
-    }))
-    .slice(0, 8);
+  const orderById = useMemo(() => new Map(orders.map((o) => [o.id, o])), [orders]);
 
-  // 14-day series for sparklines
-  const totalSeries = chartDays.map(([, c]) => c);
+  const wire = useMemo(() => {
+    return audit.slice(0, 8).map((a) => {
+      const rawActor = a.changed_by ?? "";
+      const actor = (rawActor.includes("@") ? rawActor.split("@")[0] : rawActor) || "Admin";
+      const order = a.order_id ? orderById.get(a.order_id) : undefined;
+      const ref = order?.order_number ?? (a.order_id ? `#${a.order_id.slice(0, 6)}` : "an order");
+      const action = a.field === "status" ? `changed status of ${ref}` : `updated ${a.field ?? "a field"} on ${ref}`;
+      return {
+        id: a.id,
+        actor,
+        action,
+        detail: `${timeAgo(a.created_at, nowMs)} · ${order?.district ?? "—"}`,
+        hue: hueOf(actor),
+      };
+    });
+  }, [audit, orderById, nowMs]);
 
-  // Order value series (same counts * avg, approximated by count since value not per-day tracked here; use counts)
-  const valueSeries = chartDays.map(([, c]) => c);
+  const pct = (cur: number, prev: number) => (prev > 0 ? ((cur - prev) / prev) * 100 : null);
+  const pctOf = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+  const hour = nowMs ? new Date(nowMs).getHours() : 9;
+  const clock = nowMs ? new Date(nowMs).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "—";
+
+  const viewTabs = (
+    <Segmented<ViewMode>
+      value={view}
+      onChange={(v) => goView(v)}
+      layoutId="ov-view"
+      options={[
+        { value: "overview", label: "Overview" },
+        { value: "analytics", label: "Analytics" },
+      ]}
+    />
+  );
+
+  if (view === "analytics") {
+    return <AnalyticsPanel orders={orders} loading={loading} viewTabs={viewTabs} />;
+  }
 
   return (
-    <div className="space-y-6">
+    <>
       <PageHeader
-        issue="Issue #01 · Dashboard"
-        title="Overview"
-        description="Mission control for Mythoria orders."
+        issue="Issue #01 · Overview"
+        title="Mission control"
+        description="Live operations for the Mythoria storefront — every number below is computed from the orders table."
+        actions={viewTabs}
       />
 
-      {error && (
-        <Panel className="mb-4 notch cut p-4 bg-warn/10 border border-warn/30">
-          <div className="text-sm text-warn">{error}</div>
-        </Panel>
-      )}
-
-      {/* KPI row */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Panel className="notch cut p-5">
-          <div className="kicker">Total Orders</div>
-          <div className="mt-1 font-display text-4xl tracking-wide text-web">{total}</div>
-          {total > 0 && (
-            <div className="mt-2 flex items-center gap-2 text-[11px] text-muted">
-              <span dangerouslySetInnerHTML={{ __html: sparklineSVG(totalSeries.slice(-7), 64, 20, "var(--accent)") }} />
-              <span className="font-mono">7d: +{totalSeries.slice(-7).reduce((a, b) => a + b, 0)}</span>
+      <div className="space-y-5">
+        <div className="grid gap-5 xl:grid-cols-12">
+          <Panel cut notch halftone className="relative p-6 sm:p-8 xl:col-span-8">
+            <span className="sfx font-comic absolute right-5 top-5 rotate-[-6deg] text-sm" style={{ color: "var(--accent)" }}>
+              THWIP!
+            </span>
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--color-dim)]">
+              Issue #01 · Mythoria · {clock}
+            </p>
+            <h1 className="masked-heading mt-3 font-display text-[36px] leading-[0.95] sm:text-[44px]">
+              {greeting(hour)}, Admin.
+            </h1>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-[var(--color-muted)]">
+              {needVerification > 0
+                ? `${needVerification} payment${needVerification === 1 ? "" : "s"} ${
+                    needVerification === 1 ? "is" : "are"
+                  } waiting for verification and ${codPending} COD order${codPending === 1 ? "" : "s"} sit in the dispatch queue. Orders worth ${formatBdt(
+                    orderValue
+                  )} are on the board right now.`
+                : `Nothing is waiting for payment verification. ${codPending} COD order${
+                    codPending === 1 ? "" : "s"
+                  } sit in the dispatch queue — orders worth ${formatBdt(orderValue)} are on the board right now.`}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <Button variant="primary" size="md" onClick={() => router.push("/orders")}>
+                Review queue
+              </Button>
+              <Button variant="outline" size="md" onClick={() => goView("analytics")}>
+                Open analytics
+              </Button>
             </div>
-          )}
-        </Panel>
-        <Panel className="notch cut p-5">
-          <div className="kicker">Need Verification</div>
-          <div className="mt-1 font-display text-4xl tracking-wide text-warn">{needVerification}</div>
-        </Panel>
-        <Panel className="notch cut p-5">
-          <div className="kicker">COD Pending</div>
-          <div className="mt-1 font-display text-4xl tracking-wide text-volt">{codPending}</div>
-        </Panel>
-        <Panel className="notch cut p-5">
-          <div className="kicker">Delivered</div>
-          <div className="mt-1 font-display text-4xl tracking-wide text-ok">{delivered}</div>
-        </Panel>
-        <Panel className="notch cut p-5">
-          <div className="kicker">Order Value</div>
-          <div className="mt-1 font-display text-4xl tracking-wide text-accent">{formatBdt(orderValue)}</div>
-          <div className="mt-2 flex items-center gap-2 text-[11px] text-muted">
-            <span dangerouslySetInnerHTML={{ __html: sparklineSVG(valueSeries.slice(-7), 64, 20, "var(--accent-2)") }} />
-            <span className="font-mono">7d: {chartDays.length} days</span>
-          </div>
-        </Panel>
-      </div>
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <HeroCell label="Orders · 7d" value={last7Orders.toLocaleString("en-US")} />
+              <HeroCell label="Revenue · 7d" value={formatBdt(last7Revenue)} />
+              <HeroCell label="Avg order value · 7d" value={formatBdt(last7Avg)} />
+              <HeroCell label="Districts" value={districts.toLocaleString("en-US")} />
+            </div>
+          </Panel>
 
-      {/* Orders — last 14 days panel */}
-      <Panel className="notch cut p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="kicker">Orders (last 14 days)</div>
-          <span className="font-mono text-sm text-accent">{chartTotal} orders</span>
+          <Panel cut notch className="p-5 xl:col-span-4">
+            <PanelHeader
+              kicker="Realtime radar"
+              title="Spider-Sense"
+              action={
+                <span className="sfx font-comic text-xs" style={{ color: "var(--accent-2)" }}>
+                  TINGLE
+                </span>
+              }
+            />
+            <SpiderSense
+              axes={STATUS_ORDER.map((s) => ({ label: STATUS_LABEL[s] ?? s, value: total > 0 ? (statusCounts[s] ?? 0) / total : 0, display: String(statusCounts[s] ?? 0) }))}
+            />
+            <p className="mt-3 font-mono text-[10px] text-[var(--color-dim)]">
+              Live order statuses only — no synthetic traffic.
+            </p>
+          </Panel>
         </div>
-        <div className="relative h-44">
-          <div className="absolute inset-0 flex items-end">
-            {[0, 0.25, 0.5, 0.75, 1].map((frac, i) => (
-              <div key={i} className="absolute left-0 right-0 border-t border-white/[0.04]" style={{ bottom: `${frac * 100}%` }} />
-            ))}
-          </div>
-          <div className="absolute bottom-8 left-0 right-0 flex items-end gap-2 h-36" role="img" aria-label={`14-day order chart, total ${chartTotal} orders`}>
-            {chartDays.map(([day, count], i) => {
-              const h = count > 0 ? Math.max(4, (count / maxCount) * 90) : 0;
-              const date = new Date(day + "T00:00:00");
-              return (
-                <div
-                  ref={(el) => { barsRef.current[i] = el; }}
-                  key={day}
-                  className="flex-1 flex flex-col items-center gap-1.5"
-                  title={`${count} order${count !== 1 ? "s" : ""} on ${day}`}
-                  style={{ height: "100%" }}
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <StatCard
+            index="01"
+            label="Total Orders"
+            value={total}
+            format={(n) => Math.round(n).toLocaleString("en-US")}
+            caption={`7d: ${last7Orders} orders`}
+            series={last7.map((p) => p.orders)}
+            delta={pct(last7Orders, prev7Orders)}
+          />
+          <StatCard
+            index="02"
+            label="Order Value"
+            value={orderValue}
+            format={(n) => `৳${Math.round(n).toLocaleString("en-US")}`}
+            caption={`7d: ${formatBdt(last7Revenue)}`}
+            series={last7.map((p) => p.revenue)}
+            delta={pct(last7Revenue, prev7Revenue)}
+          />
+          <StatCard
+            index="03"
+            label="Need Verification"
+            value={needVerification}
+            format={(n) => String(Math.round(n))}
+            caption={`${pctOf(needVerification, total)}% of live orders`}
+            barPct={total > 0 ? needVerification / total : 0}
+          />
+          <StatCard
+            index="04"
+            label="COD Pending"
+            value={codPending}
+            format={(n) => String(Math.round(n))}
+            caption={`${pctOf(codPending, total)}% of live orders`}
+            barPct={total > 0 ? codPending / total : 0}
+          />
+          <StatCard
+            index="05"
+            label="Delivered"
+            value={delivered}
+            format={(n) => String(Math.round(n))}
+            caption={`${pctOf(delivered, total)}% of live orders`}
+            barPct={total > 0 ? delivered / total : 0}
+          />
+        </div>
+
+        <div className="grid gap-5 xl:grid-cols-12">
+          <Panel cut notch halftone className="p-5 sm:p-6 xl:col-span-8">
+            <PanelHeader
+              kicker="30-day trajectory"
+              title="Daily Performance"
+              action={
+                <Segmented<MetricKey>
+                  value={metric}
+                  onChange={(v) => setMetric(v)}
+                  layoutId="ov-metric"
+                  options={[
+                    { value: "revenue", label: "Revenue" },
+                    { value: "orders", label: "Orders" },
+                    { value: "avg", label: "Avg value" },
+                  ]}
+                />
+              }
+            />
+            <div className="mt-4 h-[320px] w-full">
+              {loading ? (
+                <Skeleton className="h-full w-full" />
+              ) : orders.length === 0 ? (
+                <EmptyState
+                  title="No live orders yet"
+                  body="Place a test order from the storefront and this chart will light up with real numbers."
+                />
+              ) : (
+                <TrafficChart data={series30} metric={metric} />
+              )}
+            </div>
+          </Panel>
+
+          <Panel cut notch className="p-5 xl:col-span-4">
+            <PanelHeader
+              kicker="Live wire"
+              title="Activity Feed"
+              action={
+                <Link
+                  href="/audit"
+                  className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--color-muted)] transition-colors hover:text-[var(--color-web)]"
                 >
-                  <div className="w-full flex-1 flex items-end">
-                    <div
-                      className="w-full rounded-t-[2px] bg-gradient-to-t from-[#ff1f3d] to-[#ff1f3d]/50"
-                      style={{ height: h ? `${h}%` : "2px" }}
-                    />
-                  </div>
-                  {count > 0 && (
-                    <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] font-mono text-[#ff1f3d]/80 whitespace-nowrap">
-                      {count}
+                  Audit →
+                </Link>
+              }
+            />
+            <div className="mt-3 max-h-[340px] space-y-2.5 overflow-hidden [mask-image:linear-gradient(to_bottom,black_82%,transparent)]">
+              {wire.length === 0 ? (
+                <EmptyState title="No activity yet" body="Status changes on orders will appear here in real time." />
+              ) : (
+                wire.map((w) => (
+                  <div key={w.id} className="flex items-start gap-2.5">
+                    <span
+                      className="font-comic mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-black"
+                      style={{ background: w.hue }}
+                    >
+                      {initialsOf(w.actor)}
                     </span>
-                  )}
-                  <span className="mt-1.5 text-[8px] text-muted font-mono whitespace-nowrap">
-                    {day.slice(5)}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          <span className="absolute top-2 right-2 text-[8px] font-mono text-dim">max {maxCount}</span>
-        </div>
-        <p className="mt-3 text-xs text-muted">
-          {total === 0 ? "No orders in the last 14 days." : `Last 14 days: ${chartTotal} orders`}
-        </p>
-      </Panel>
-
-      {/* Spider-Sense panel */}
-      <Panel className="notch cut p-5">
-        <div className="kicker">Spider-Sense</div>
-        <div className="flex flex-1 items-center justify-center px-4 py-2">
-          <SpiderSense axes={axes} size={320} />
-        </div>
-        <div className="border-t border-white/[0.06] px-5 py-3 font-mono text-[10.5px] text-dim">
-          Composite of the 6 real status counts from live orders.
-        </div>
-      </Panel>
-
-      {/* Payment Split + Top Districts */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel className="notch cut p-5">
-          <div className="kicker">Payment Split</div>
-          <div className="mt-4 space-y-3">
-            {paymentEntries.length > 0 ? (
-              paymentEntries.map(([method, count]) => {
-                const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-                return (
-                  <div key={method} className="flex items-center gap-3">
-                    <span className="w-20 text-sm text-muted capitalize">{method}</span>
-                    <div className="flex-1 h-3 bg-white/[0.04] rounded-[2px] overflow-hidden">
-                      <div className="h-full rounded-[2px] bg-accent" style={{ width: `${pct}%` }} />
+                    <div className="min-w-0">
+                      <p className="truncate text-[12px] text-[var(--color-web)]">
+                        <span className="font-medium">{w.actor}</span>{" "}
+                        <span className="text-[var(--color-muted)]">{w.action}</span>
+                      </p>
+                      <p className="font-mono text-[10px] text-[var(--color-dim)]">{w.detail}</p>
                     </div>
-                    <span className="w-16 text-right text-sm font-mono text-white">{count} ({pct}%)</span>
                   </div>
-                );
-              })
-            ) : (
-              <div className="text-center text-sm text-muted py-4">No payment data</div>
-            )}
-          </div>
-        </Panel>
-
-        <Panel className="notch cut p-5">
-          <div className="kicker">Top Districts</div>
-          <div className="mt-4 space-y-3">
-            {topDistricts.length > 0 ? (
-              topDistricts.map(([district, count]) => (
-                <div key={district} className="flex items-center justify-between">
-                  <span className="text-sm text-web">{district}</span>
-                  <span className="font-display text-lg tracking-wide text-accent">{count}</span>
-                </div>
-              ))
-            ) : (
-              <div className="text-center text-sm text-muted py-4">No district data</div>
-            )}
-          </div>
-        </Panel>
-      </div>
-
-      {/* Recent Orders + Activity Feed */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel className="notch cut">
-          <div className="p-4 border-b border-white/[0.06] flex items-center justify-between">
-            <div className="kicker">Recent Orders</div>
-            <a href="/orders" className="text-sm text-accent hover:underline">
-              View all →
-            </a>
-          </div>
-          {loading ? (
-            <div className="p-8 text-center text-sm text-muted">Loading overview…</div>
-          ) : recent.length === 0 ? (
-            <EmptyState title="No orders yet." body="No orders in the database." />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-white/[0.06] text-left text-muted font-mono text-[10.5px] uppercase tracking-[0.14em]">
-                    <th className="px-3 py-3">Order #</th>
-                    <th className="px-3 py-3">Customer</th>
-                    <th className="px-3 py-3 text-right">Total</th>
-                    <th className="px-3 py-3">Status</th>
-                    <th className="px-3 py-3">Created</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recent.map((row) => (
-                    <tr key={row.id} className="border-b border-white/[0.04]">
-                      <td className="px-3 py-3 font-mono text-white">
-                        <a href={`/orders`} className="hover:text-accent">
-                          {row.order_number}
-                        </a>
-                      </td>
-                      <td className="px-3 py-3">{row.customer_name}</td>
-                      <td className="px-3 py-3 text-right font-mono text-white">{formatBdt(row.total_bdt)}</td>
-                      <td className="px-3 py-3"><StatusPill value={row.status} /></td>
-                      <td className="px-3 py-3 text-muted">{formatDate(row.created_at)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                ))
+              )}
             </div>
-          )}
-        </Panel>
+          </Panel>
+        </div>
 
-        <Panel className="notch cut">
-          <div className="p-4 border-b border-white/[0.06] flex items-center justify-between">
-            <div className="kicker">Activity Feed</div>
-          </div>
-          <div className="p-4">
-            {loading ? (
-              <div className="h-32 flex items-center justify-center text-sm text-muted">Loading activity…</div>
-            ) : activity.length === 0 ? (
-              <div className="text-center text-sm text-muted py-8">No activity yet</div>
-            ) : (
-              <div className="space-y-3">
-                {activity.map((a) => (
-                  <div key={a.id} className="flex gap-3 py-2">
-                    <div className="text-xs font-mono text-muted">{new Date(a.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</div>
-                    <div className="flex-1 text-sm">
-                      <span className="font-medium text-web">{a.actorName}</span>{" "}
-                      <span className="text-muted">{a.action}</span>{" "}
-                      <span className="font-mono text-dim">{a.targetLabel}</span>
+        <div className="grid gap-5 xl:grid-cols-12">
+          <Panel cut notch className="p-5 xl:col-span-4">
+            <PanelHeader kicker="Payment routes" title="Payment Split" />
+            <div className="mt-4 space-y-3">
+              {paymentRows.length === 0 ? (
+                <p className="font-mono text-[11px] text-[var(--color-dim)]">No payments recorded yet.</p>
+              ) : (
+                paymentRows.map((p, i) => {
+                  const share = total > 0 ? p.count / total : 0;
+                  return (
+                    <div key={p.method}>
+                      <div className="flex items-center justify-between font-mono text-[11px]">
+                        <span className="text-[var(--color-muted)]">{paymentLabel(p.method)}</span>
+                        <span className="text-[var(--color-web)]">
+                          {p.count} · {Math.round(share * 100)}%
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${Math.max(2, share * 100).toFixed(1)}%`,
+                            background: i === 0 ? "var(--accent)" : `rgba(238,241,248,${0.45 - Math.min(0.25, i * 0.08)})`,
+                          }}
+                        />
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </Panel>
+                  );
+                })
+              )}
+            </div>
+          </Panel>
+
+          <Panel cut notch className="p-5 xl:col-span-4">
+            <PanelHeader kicker="Leaderboard" title="Top Districts" />
+            <div className="mt-4 space-y-3">
+              {districtRows.length === 0 ? (
+                <p className="font-mono text-[11px] text-[var(--color-dim)]">No districts on record yet.</p>
+              ) : (
+                districtRows.map((d, i) => {
+                  const share = d.count / Math.max(1, districtRows[0].count);
+                  return (
+                    <div key={d.name} className="flex items-center gap-3">
+                      <span className="font-display w-5 text-right text-[16px] text-[var(--color-dim)]">{i + 1}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-mono text-[11px] text-[var(--color-muted)]">{d.name}</span>
+                          <span className="font-mono text-[11px] text-[var(--color-web)]">{d.count}</span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${Math.max(3, share * 100).toFixed(1)}%`,
+                              background: i === 0 ? "var(--accent)" : i < 3 ? "var(--accent-2)" : "rgba(238,241,248,0.25)",
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </Panel>
+
+          <Panel cut notch className="p-5 xl:col-span-4">
+            <PanelHeader
+              kicker="Latest drops"
+              title="Recent Orders"
+              action={
+                <Link
+                  href="/orders"
+                  className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--color-muted)] transition-colors hover:text-[var(--color-web)]"
+                >
+                  All →
+                </Link>
+              }
+            />
+            <div className="mt-3 space-y-2.5">
+              {recent.length === 0 ? (
+                <p className="font-mono text-[11px] text-[var(--color-dim)]">
+                  {loading ? "Loading orders…" : "No orders on record yet."}
+                </p>
+              ) : (
+                recent.map((o) => {
+                  const name = o.customer_name?.trim() || "Guest";
+                  return (
+                    <div
+                      key={o.id}
+                      className="flex items-center gap-2.5 rounded-[10px] border border-white/5 bg-white/[0.02] px-3 py-2.5"
+                    >
+                      <span
+                        className="font-comic flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-black"
+                        style={{ background: hueOf(name) }}
+                      >
+                        {initialsOf(name)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12px] text-[var(--color-web)]">{name}</p>
+                        <p className="truncate font-mono text-[10px] text-[var(--color-dim)]">
+                          {o.order_number} · {timeAgo(o.created_at, nowMs)}
+                          {o.district ? ` · ${o.district}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <span className="font-display text-[14px] leading-none text-[var(--color-web)]">
+                          {formatBdt(o.total_bdt)}
+                        </span>
+                        <StatusChip status={o.status} />
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </Panel>
+        </div>
+
+        <p className="pt-1 text-center font-mono text-[10px] tracking-[0.16em] text-[var(--color-dim)]">
+          With great data comes great responsibility.
+        </p>
       </div>
-    </div>
+    </>
   );
 }
