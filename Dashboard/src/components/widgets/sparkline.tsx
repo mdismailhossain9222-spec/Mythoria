@@ -1,6 +1,6 @@
-"use client";
 import { memo, useId } from "react";
 
+/** Featherweight SVG sparkline (no chart lib) with gradient fill + live end dot. */
 export const Sparkline = memo(function Sparkline({ data, className, color = "var(--accent)", height = 44 }: { data: number[]; className?: string; color?: string; height?: number }) {
   const id = useId().replace(/:/g, "");
   if (data.length < 2) return null;
