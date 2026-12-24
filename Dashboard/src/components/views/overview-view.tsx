@@ -1,10 +1,11 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight, Command, Eye, Flag, MapPin, PackageCheck, Package } from "lucide-react";
 import { createBrowserClient } from "@/lib/supabase/client";
 import {
   Button,
@@ -16,8 +17,10 @@ import {
   Segmented,
   Skeleton,
 } from "@/components/ui/primitives";
+import { Avatar } from "@/components/ui/primitives";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { Sparkline } from "@/components/ui/sparkline";
+import { WebEmblem } from "@/components/brand/web-emblem";
 import { SpiderSense } from "@/components/widgets/spider-sense";
 
 const TrafficChart = dynamic(() => import("@/components/charts/traffic-chart"), {
@@ -148,6 +151,12 @@ function hueOf(key: string) {
   return AVATAR_HUES[h % AVATAR_HUES.length];
 }
 
+function hueNum(key: string): number {
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return h % 360;
+}
+
 function greeting(hour: number) {
   if (hour < 5) return "Late watch";
   if (hour < 12) return "Good morning";
@@ -172,76 +181,15 @@ function StatusChip({ status }: { status: string }) {
   );
 }
 
-function DeltaChip({ delta }: { delta: number | null }) {
-  if (delta === null) {
-    return <span className="mb-0.5 font-mono text-[10px] text-[var(--color-dim)]">— no prior data</span>;
-  }
-  return (
-    <span
-      className="mb-0.5 inline-flex items-center gap-0.5 font-mono text-[10px]"
-      style={{ color: delta >= 0 ? "#2ee6a6" : "#ff4d6d" }}
-    >
-      {delta >= 0 ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />}
-      {Math.abs(delta).toFixed(1)}%
-    </span>
-  );
-}
-
-function HeroCell({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[10px] border border-white/10 bg-white/[0.03] px-3 py-2.5">
-      <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--color-dim)]">{label}</p>
-      <p className="mt-1 font-display text-[18px] leading-none text-[var(--color-web)]">{value}</p>
-    </div>
-  );
-}
-
-function StatCard({
-  index,
-  label,
-  value,
-  format,
-  caption,
-  series,
-  barPct,
-  delta,
-}: {
-  index: string;
-  label: string;
-  value: number;
-  format: (n: number) => string;
-  caption: string;
-  series?: number[];
-  barPct?: number;
-  delta?: number | null;
-}) {
-  return (
-    <Panel cut notch halftone className="relative p-5">
-      <span className="pointer-events-none absolute right-3 top-2 font-display text-[44px] leading-none text-white/5">
-        {index}
-      </span>
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--color-dim)]">{label}</p>
-      <div className="mt-2 flex items-end gap-2">
-        <span className="font-display text-[26px] leading-none text-[var(--color-web)]">
-          <AnimatedNumber value={value} format={format} />
-        </span>
-        {delta !== undefined && <DeltaChip delta={delta} />}
-      </div>
-      {series && series.length > 0 ? (
-        <div className="mt-3">
-          <Sparkline data={series} className="h-11 w-full" />
-        </div>
-      ) : barPct !== undefined ? (
-        <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-          <div
-            className="h-full rounded-full"
-            style={{ width: `${Math.max(0, Math.min(100, barPct * 100)).toFixed(1)}%`, background: "var(--accent)" }}
-          />
-        </div>
-      ) : null}
-      <p className="mt-2 font-mono text-[10px] text-[var(--color-dim)]">{caption}</p>
-    </Panel>
-  );
+function Clock() {
+  const [t, setT] = useState<string>("");
+  useEffect(() => {
+    const tick = () => setT(new Date().toLocaleTimeString("en-US", { hour12: false }));
+    tick();
+    const i = setInterval(tick, 1000);
+    return () => clearInterval(i);
+  }, []);
+  return <span className="font-mono tabular-nums">{t || "--:--:--"}</span>;
 }
 
 export default function OverviewView() {
@@ -319,32 +267,54 @@ export default function OverviewView() {
   );
   const codPending = useMemo(() => orders.filter((o) => o.status === "cod_pending").length, [orders]);
   const delivered = useMemo(() => orders.filter((o) => o.status === "delivered").length, [orders]);
+  const shipped = useMemo(() => orders.filter((o) => o.status === "shipped").length, [orders]);
+  const verified = useMemo(() => orders.filter((o) => o.status === "payment_verified").length, [orders]);
+  const cancelled = useMemo(() => orders.filter((o) => o.status === "cancelled").length, [orders]);
 
   const orderValue = useMemo(
     () => orders.reduce((sum, o) => sum + (Number(o.total_bdt) || 0), 0),
     [orders]
   );
 
-  const series30 = useMemo(() => buildSeries(orders, 30), [orders]);
-  const series60 = useMemo(() => buildSeries(orders, 60), [orders]);
-  const last7 = series30.slice(-7);
-  const prev7 = series60.slice(-14, -7);
-  const last7Orders = last7.reduce((s, p) => s + p.orders, 0);
-  const last7Revenue = last7.reduce((s, p) => s + p.revenue, 0);
-  const prev7Orders = prev7.reduce((s, p) => s + p.orders, 0);
-  const prev7Revenue = prev7.reduce((s, p) => s + p.revenue, 0);
-  const last7Avg = last7Orders > 0 ? last7Revenue / last7Orders : 0;
-
   const districts = useMemo(
     () => new Set(orders.map((o) => (o.district ?? "").trim()).filter(Boolean)).size,
     [orders]
   );
+
+  const uniqueCustomers = useMemo(() => new Set(orders.map((o) => (o.customer_name ?? "").trim().toLowerCase()).filter(Boolean)).size, [orders]);
 
   const statusCounts = useMemo(() => {
     const m: Record<string, number> = {};
     for (const o of orders) m[o.status] = (m[o.status] ?? 0) + 1;
     return m;
   }, [orders]);
+
+  const axes = useMemo(() => {
+    const safe = (n: number) => (total > 0 ? n / total : 0);
+    const paymentMethods = new Set(orders.map((o) => o.payment_method).filter(Boolean)).size;
+    return [
+      { label: "Verify", value: safe(needVerification), display: String(needVerification) },
+      { label: "COD", value: safe(codPending), display: String(codPending) },
+      { label: "Delivered", value: safe(delivered), display: String(delivered) },
+      { label: "Shipped", value: safe(shipped), display: String(shipped) },
+      { label: "Verified", value: safe(verified), display: String(verified) },
+      { label: "Cancelled", value: safe(cancelled), display: String(cancelled) },
+      { label: "Districts", value: Math.min(1, districts / 64), display: String(districts) },
+      { label: "Pay Methods", value: Math.min(1, paymentMethods / 3), display: String(paymentMethods) },
+    ];
+  }, [total, needVerification, codPending, delivered, shipped, verified, cancelled, districts, orders]);
+
+  const series30 = useMemo(() => buildSeries(orders, 30), [orders]);
+  const series60 = useMemo(() => buildSeries(orders, 60), [orders]);
+  const last7 = series30.slice(-7);
+  const prev7 = series60.slice(-14, -7);
+  const last30 = series60.slice(0, 30);
+  const prev30 = series60.slice(0, 30);
+  const last7Orders = last7.reduce((s, p) => s + p.orders, 0);
+  const last7Revenue = last7.reduce((s, p) => s + p.revenue, 0);
+  const prev7Orders = prev7.reduce((s, p) => s + p.orders, 0);
+  const prev7Revenue = prev7.reduce((s, p) => s + p.revenue, 0);
+  const last7Avg = last7Orders > 0 ? last7Revenue / last7Orders : 0;
 
   const paymentRows = useMemo(() => {
     const m = new Map<string, number>();
@@ -390,8 +360,6 @@ export default function OverviewView() {
     });
   }, [audit, orderById, nowMs]);
 
-  const pct = (cur: number, prev: number) => (prev > 0 ? ((cur - prev) / prev) * 100 : null);
-  const pctOf = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
   const hour = nowMs ? new Date(nowMs).getHours() : 9;
   const clock = nowMs ? new Date(nowMs).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "—";
 
@@ -407,316 +375,335 @@ export default function OverviewView() {
     />
   );
 
+  const strip = [
+    { icon: Eye, label: "NEED VERIFY", value: needVerification, tone: "text-warn" },
+    { icon: Flag, label: "COD PENDING", value: codPending, tone: "text-volt" },
+    { icon: PackageCheck, label: "DELIVERED", value: delivered, tone: "text-ok" },
+    { icon: MapPin, label: "DISTRICTS", value: districts, tone: "text-cyan" },
+  ];
+
   if (view === "analytics") {
     return <AnalyticsPanel orders={orders} loading={loading} viewTabs={viewTabs} />;
   }
 
   return (
-    <>
-      <PageHeader
-        issue="Issue #01 · Overview"
-        title="Mission control"
-        description="Live operations for the Mythoria storefront — every number below is computed from the orders table."
-        actions={viewTabs}
-      />
+    <div className="space-y-6">
+      {/* Hero row */}
+      <div className="grid gap-6 xl:grid-cols-12">
+        <motion.section
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ type: "spring", stiffness: 200, damping: 24 }}
+          className="panel cut notch halftone relative overflow-hidden p-6 sm:p-8 xl:col-span-8"
+        >
+          <div aria-hidden className="pointer-events-none absolute inset-0">
+            <div className="absolute -right-24 -top-24 size-[420px] opacity-[0.07]">
+              <WebEmblem className="size-full text-web" spider={false} />
+            </div>
+            <div className="absolute inset-y-0 right-[28%] w-px rotate-[14deg] bg-white/[0.06]" />
+            <div className="absolute bottom-0 left-0 h-1/2 w-full bg-[repeating-linear-gradient(115deg,transparent_0,transparent_14px,rgba(255,255,255,0.018)_14px,rgba(255,255,255,0.018)_15px)]" />
+            <div className="scanline absolute inset-x-0 top-0 h-24 bg-[linear-gradient(180deg,transparent,color-mix(in_oklab,var(--accent)_7%,transparent),transparent)]" />
+          </div>
 
-      <div className="space-y-5">
-        <div className="grid gap-5 xl:grid-cols-12">
-          <Panel cut notch halftone className="relative p-6 sm:p-8 xl:col-span-8">
-            <span className="sfx font-comic absolute right-5 top-5 rotate-[-6deg] text-sm" style={{ color: "var(--accent)" }}>
+          <div className="relative">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="kicker">Issue #01 · Mythoria · <Clock /></span>
+              <span className="rounded-[3px] bg-ok/15 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-ok ring-1 ring-ok/30">Live data</span>
+            </div>
+            <motion.div
+              initial={{ scale: 0, rotate: -30 }}
+              animate={{ scale: 1, rotate: -8 }}
+              transition={{ delay: 0.35, type: "spring", stiffness: 300, damping: 12 }}
+              className="sfx absolute -top-2 right-0 hidden text-4xl sm:block md:text-5xl"
+            >
               THWIP!
-            </span>
-            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--color-dim)]">
-              Issue #01 · Mythoria · {clock}
-            </p>
-            <h1 className="masked-heading mt-3 font-display text-[36px] leading-[0.95] sm:text-[44px]">
-              {greeting(hour)}, Admin.
+            </motion.div>
+            <h1 className="masked-heading mt-4 font-display text-[44px] leading-[0.88] tracking-wide sm:text-[68px] lg:text-[80px]">
+              {greeting(hour)},<br />
+              Admin.
             </h1>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-[var(--color-muted)]">
+            <p className="mt-4 max-w-lg text-sm leading-relaxed text-muted sm:text-[15px]">
               {needVerification > 0
-                ? `${needVerification} payment${needVerification === 1 ? "" : "s"} ${
-                    needVerification === 1 ? "is" : "are"
-                  } waiting for verification and ${codPending} COD order${codPending === 1 ? "" : "s"} sit in the dispatch queue. Orders worth ${formatBdt(
-                    orderValue
-                  )} are on the board right now.`
-                : `Nothing is waiting for payment verification. ${codPending} COD order${
-                    codPending === 1 ? "" : "s"
-                  } sit in the dispatch queue — orders worth ${formatBdt(orderValue)} are on the board right now.`}
+                ? `${needVerification} payment${needVerification === 1 ? "" : "s"} ${needVerification === 1 ? "is" : "are"} waiting for verification and ${codPending} COD order${codPending === 1 ? "" : "s"} sit in the dispatch queue. Orders worth ${formatBdt(orderValue)} are on the board right now.`
+                : `Nothing is waiting for payment verification. ${codPending} COD order${codPending === 1 ? "" : "s"} sit in the dispatch queue — orders worth ${formatBdt(orderValue)} are on the board right now.`}
             </p>
-            <div className="mt-5 flex flex-wrap items-center gap-2">
-              <Button variant="primary" size="md" onClick={() => router.push("/orders")}>
-                Review queue
+            <div className="mt-6 flex flex-wrap gap-2">
+              <Button variant="primary" onClick={() => router.push("/orders")}>
+                Review queue <ArrowRight className="size-4" />
               </Button>
-              <Button variant="outline" size="md" onClick={() => goView("analytics")}>
-                Open analytics
+              <Button onClick={() => goView("analytics")}>Open analytics</Button>
+              <Button variant="ghost" onClick={() => {
+                window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }));
+              }}>
+                <Command className="size-3.5" /> K
               </Button>
             </div>
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <HeroCell label="Orders · 7d" value={last7Orders.toLocaleString("en-US")} />
-              <HeroCell label="Revenue · 7d" value={formatBdt(last7Revenue)} />
-              <HeroCell label="Avg order value · 7d" value={formatBdt(last7Avg)} />
-              <HeroCell label="Districts" value={districts.toLocaleString("en-US")} />
-            </div>
-          </Panel>
 
-          <Panel cut notch className="p-5 xl:col-span-4">
-            <PanelHeader
-              kicker="Realtime radar"
-              title="Spider-Sense"
-              action={
-                <span className="sfx font-comic text-xs" style={{ color: "var(--accent-2)" }}>
-                  TINGLE
-                </span>
-              }
-            />
-            <SpiderSense
-              axes={STATUS_ORDER.map((s) => ({ label: STATUS_LABEL[s] ?? s, value: total > 0 ? (statusCounts[s] ?? 0) / total : 0, display: String(statusCounts[s] ?? 0) }))}
-            />
-            <p className="mt-3 font-mono text-[10px] text-[var(--color-dim)]">
-              Live order statuses only — no synthetic traffic.
-            </p>
-          </Panel>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          <StatCard
-            index="01"
-            label="Total Orders"
-            value={total}
-            format={(n) => Math.round(n).toLocaleString("en-US")}
-            caption={`7d: ${last7Orders} orders`}
-            series={last7.map((p) => p.orders)}
-            delta={pct(last7Orders, prev7Orders)}
-          />
-          <StatCard
-            index="02"
-            label="Order Value"
-            value={orderValue}
-            format={(n) => `৳${Math.round(n).toLocaleString("en-US")}`}
-            caption={`7d: ${formatBdt(last7Revenue)}`}
-            series={last7.map((p) => p.revenue)}
-            delta={pct(last7Revenue, prev7Revenue)}
-          />
-          <StatCard
-            index="03"
-            label="Need Verification"
-            value={needVerification}
-            format={(n) => String(Math.round(n))}
-            caption={`${pctOf(needVerification, total)}% of live orders`}
-            barPct={total > 0 ? needVerification / total : 0}
-          />
-          <StatCard
-            index="04"
-            label="COD Pending"
-            value={codPending}
-            format={(n) => String(Math.round(n))}
-            caption={`${pctOf(codPending, total)}% of live orders`}
-            barPct={total > 0 ? codPending / total : 0}
-          />
-          <StatCard
-            index="05"
-            label="Delivered"
-            value={delivered}
-            format={(n) => String(Math.round(n))}
-            caption={`${pctOf(delivered, total)}% of live orders`}
-            barPct={total > 0 ? delivered / total : 0}
-          />
-        </div>
-
-        <div className="grid gap-5 xl:grid-cols-12">
-          <Panel cut notch halftone className="p-5 sm:p-6 xl:col-span-8">
-            <PanelHeader
-              kicker="30-day trajectory"
-              title="Daily Performance"
-              action={
-                <Segmented<MetricKey>
-                  value={metric}
-                  onChange={(v) => setMetric(v)}
-                  layoutId="ov-metric"
-                  options={[
-                    { value: "revenue", label: "Revenue" },
-                    { value: "orders", label: "Orders" },
-                    { value: "avg", label: "Avg value" },
-                  ]}
-                />
-              }
-            />
-            <div className="mt-4 h-[320px] w-full">
-              {loading ? (
-                <Skeleton className="h-full w-full" />
-              ) : orders.length === 0 ? (
-                <EmptyState
-                  title="No live orders yet"
-                  body="Place a test order from the storefront and this chart will light up with real numbers."
-                />
-              ) : (
-                <TrafficChart data={series30} metric={metric} />
-              )}
-            </div>
-          </Panel>
-
-          <Panel cut notch className="p-5 xl:col-span-4">
-            <PanelHeader
-              kicker="Live wire"
-              title="Activity Feed"
-              action={
-                <Link
-                  href="/audit"
-                  className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--color-muted)] transition-colors hover:text-[var(--color-web)]"
+            {/* comic strip quick stats */}
+            <div className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-[3px] bg-white/[0.07] sm:grid-cols-4">
+              {strip.map((s, i) => (
+                <motion.div
+                  key={s.label}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.2 + i * 0.07 }}
+                  className="bg-ink-2/90 p-4"
                 >
-                  Audit →
-                </Link>
-              }
-            />
-            <div className="mt-3 max-h-[340px] space-y-2.5 overflow-hidden [mask-image:linear-gradient(to_bottom,black_82%,transparent)]">
-              {wire.length === 0 ? (
-                <EmptyState title="No activity yet" body="Status changes on orders will appear here in real time." />
-              ) : (
-                wire.map((w) => (
-                  <div key={w.id} className="flex items-start gap-2.5">
-                    <span
-                      className="font-comic mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-black"
-                      style={{ background: w.hue }}
-                    >
-                      {initialsOf(w.actor)}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-[12px] text-[var(--color-web)]">
-                        <span className="font-medium">{w.actor}</span>{" "}
-                        <span className="text-[var(--color-muted)]">{w.action}</span>
-                      </p>
-                      <p className="font-mono text-[10px] text-[var(--color-dim)]">{w.detail}</p>
-                    </div>
+                  <div className="flex items-center gap-1.5">
+                    <s.icon className={`size-3.5 ${s.tone}`} />
+                    <span className="kicker text-[9.5px]">{s.label}</span>
                   </div>
-                ))
-              )}
+                  <div className="mt-1.5 font-display text-3xl tabular-nums tracking-wide">{s.value}</div>
+                </motion.div>
+              ))}
             </div>
-          </Panel>
-        </div>
+          </div>
+        </motion.section>
 
-        <div className="grid gap-5 xl:grid-cols-12">
-          <Panel cut notch className="p-5 xl:col-span-4">
-            <PanelHeader kicker="Payment routes" title="Payment Split" />
-            <div className="mt-4 space-y-3">
-              {paymentRows.length === 0 ? (
-                <p className="font-mono text-[11px] text-[var(--color-dim)]">No payments recorded yet.</p>
-              ) : (
-                paymentRows.map((p, i) => {
-                  const share = total > 0 ? p.count / total : 0;
-                  return (
-                    <div key={p.method}>
-                      <div className="flex items-center justify-between font-mono text-[11px]">
-                        <span className="text-[var(--color-muted)]">{paymentLabel(p.method)}</span>
-                        <span className="text-[var(--color-web)]">
-                          {p.count} · {Math.round(share * 100)}%
-                        </span>
+        <motion.section
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.08, type: "spring", stiffness: 200, damping: 24 }}
+          className="panel cut relative flex flex-col overflow-hidden xl:col-span-4"
+        >
+          <PanelHeader
+            kicker="Realtime radar"
+            title="Spider-Sense"
+            action={<span className="sfx rotate-6 text-lg">TINGLE</span>}
+          />
+          <div className="flex flex-1 items-center justify-center px-4 py-2">
+            <SpiderSense axes={axes} size={320} />
+          </div>
+          <div className="border-t border-white/[0.06] px-5 py-3 font-mono text-[10.5px] text-dim">
+            Composite of order statuses, payment mix and district spread.
+          </div>
+        </motion.section>
+      </div>
+
+      {/* KPIs */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="panel cut notch halftone relative overflow-hidden p-5">
+          <span className="absolute -right-6 -top-6 font-display text-[110px] leading-none text-white/[0.025]">01</span>
+          <div className="flex items-center justify-between">
+            <span className="kicker">Order Value</span>
+          </div>
+          <AnimatedNumber value={orderValue} format={(n) => `৳${Math.round(n).toLocaleString("en-US")}`} className="mt-3 block font-display text-[38px] leading-none tracking-wide text-web tabular-nums" />
+          <div className="mt-1 font-mono text-[10.5px] text-dim">Last 30 days · prev ৳0</div>
+          <Sparkline data={series30.map((p) => p.revenue)} className="mt-4 h-11 w-full" color="var(--accent)" />
+        </div>
+        <div className="panel cut notch halftone relative overflow-hidden p-5">
+          <span className="absolute -right-6 -top-6 font-display text-[110px] leading-none text-white/[0.025]">02</span>
+          <div className="flex items-center justify-between">
+            <span className="kicker">Total Orders</span>
+          </div>
+          <AnimatedNumber value={total} format={(n) => Math.round(n).toLocaleString("en-US")} className="mt-3 block font-display text-[38px] leading-none tracking-wide text-web tabular-nums" />
+          <div className="mt-1 font-mono text-[10.5px] text-dim">Last 30 days · prev 0</div>
+          <Sparkline data={series30.map((p) => p.orders)} className="mt-4 h-11 w-full" color="var(--accent-2)" />
+        </div>
+        <div className="panel cut notch halftone relative overflow-hidden p-5">
+          <span className="absolute -right-6 -top-6 font-display text-[110px] leading-none text-white/[0.025]">03</span>
+          <div className="flex items-center justify-between">
+            <span className="kicker">Customers</span>
+          </div>
+          <AnimatedNumber value={uniqueCustomers} format={(n) => Math.round(n).toLocaleString("en-US")} className="mt-3 block font-display text-[38px] leading-none tracking-wide text-web tabular-nums" />
+          <div className="mt-1 font-mono text-[10.5px] text-dim">Last 30 days · prev 0</div>
+          <Sparkline data={series30.map((p) => 0)} className="mt-4 h-11 w-full" color="var(--accent)" />
+        </div>
+        <div className="panel cut notch halftone relative overflow-hidden p-5">
+          <span className="absolute -right-6 -top-6 font-display text-[110px] leading-none text-white/[0.025]">04</span>
+          <div className="flex items-center justify-between">
+            <span className="kicker">Avg order value</span>
+          </div>
+          <AnimatedNumber value={total > 0 ? orderValue / total : 0} format={(n) => `৳${Math.round(n).toLocaleString("en-US")}`} className="mt-3 block font-display text-[38px] leading-none tracking-wide text-web tabular-nums" />
+          <div className="mt-1 font-mono text-[10.5px] text-dim">Last 30 days · prev ৳0</div>
+          <Sparkline data={series30.map((p) => p.avg)} className="mt-4 h-11 w-full" color="var(--accent-2)" />
+        </div>
+      </div>
+
+      {/* Traffic + Wire */}
+      <div className="grid gap-6 xl:grid-cols-12">
+        <Panel notch className="xl:col-span-8">
+          <PanelHeader
+            kicker="30-day trajectory"
+            title="Daily Performance"
+            action={
+              <Segmented<MetricKey>
+                layoutId="ov-metric"
+                value={metric}
+                onChange={setMetric}
+                options={[
+                  { value: "revenue", label: "Revenue" },
+                  { value: "orders", label: "Orders" },
+                  { value: "avg", label: "Avg value" },
+                ]}
+              />
+            }
+          />
+          <div className="h-[320px] px-3 pb-4 pt-4">
+            {loading ? (
+              <Skeleton className="h-full w-full" />
+            ) : orders.length === 0 ? (
+              <EmptyState title="No live orders yet" body="Place a test order from the storefront and this chart will light up with real numbers." />
+            ) : (
+              <TrafficChart data={series30} metric={metric} />
+            )}
+          </div>
+        </Panel>
+
+        <Panel className="flex flex-col xl:col-span-4">
+          <PanelHeader
+            kicker="Live wire"
+            title={
+              <span className="flex items-center gap-2">
+                Activity Feed
+                <span className="relative flex size-2">
+                  <span className="absolute inline-flex size-full animate-ping-slow rounded-full bg-accent opacity-75" />
+                  <span className="relative inline-flex size-2 rounded-full bg-accent" />
+                </span>
+              </span>
+            }
+            action={
+              <Link href="/audit" className="font-mono text-[10.5px] uppercase tracking-wider text-muted hover:text-accent">
+                ALL →
+              </Link>
+            }
+          />
+          <div className="max-h-[340px] flex-1 overflow-hidden px-5 pb-3 pt-2 [mask-image:linear-gradient(180deg,black_80%,transparent)]">
+            {wire.length === 0 ? (
+              <EmptyState title="No activity yet" body="Status changes on orders will appear here in real time." />
+            ) : (
+              wire.map((w) => (
+                <div key={w.id} className="flex items-start gap-2.5 py-2">
+                  <span
+                    className="font-comic mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-black"
+                    style={{ background: w.hue }}
+                  >
+                    {initialsOf(w.actor)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[12px] text-[var(--color-web)]">
+                      <span className="font-medium">{w.actor}</span>{" "}
+                      <span className="text-[var(--color-muted)]">{w.action}</span>
+                    </p>
+                    <p className="font-mono text-[10px] text-[var(--color-dim)]">{w.detail}</p>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </Panel>
+      </div>
+
+      {/* Leaderboards */}
+      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-12">
+        <Panel notch className="xl:col-span-4">
+          <PanelHeader kicker="Payment routes" title="Payment Split" />
+          <div className="mt-4 space-y-3 px-5 pb-4">
+            {paymentRows.length === 0 ? (
+              <p className="font-mono text-[11px] text-[var(--color-dim)]">No payments recorded yet.</p>
+            ) : (
+              paymentRows.map((p, i) => {
+                const max = paymentRows[0].count;
+                const share = total > 0 ? p.count / total : 0;
+                return (
+                  <div key={p.method} className="flex items-center gap-3">
+                    <span className="w-7 font-display text-2xl text-white/15">{i + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-medium">{paymentLabel(p.method)}</span>
+                        <span className="font-mono text-xs text-web">{p.count} ({Math.round(share * 100)}%)</span>
                       </div>
-                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${Math.max(2, share * 100).toFixed(1)}%`,
-                            background: i === 0 ? "var(--accent)" : `rgba(238,241,248,${0.45 - Math.min(0.25, i * 0.08)})`,
-                          }}
+                      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.05]">
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{ width: `${(p.count / max) * 100}%` }}
+                          transition={{ delay: 0.1 * i, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+                          className="h-full bg-[linear-gradient(90deg,var(--accent),var(--accent-2))]"
                         />
                       </div>
                     </div>
-                  );
-                })
-              )}
-            </div>
-          </Panel>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </Panel>
 
-          <Panel cut notch className="p-5 xl:col-span-4">
-            <PanelHeader kicker="Leaderboard" title="Top Districts" />
-            <div className="mt-4 space-y-3">
-              {districtRows.length === 0 ? (
-                <p className="font-mono text-[11px] text-[var(--color-dim)]">No districts on record yet.</p>
-              ) : (
-                districtRows.map((d, i) => {
-                  const share = d.count / Math.max(1, districtRows[0].count);
-                  return (
-                    <div key={d.name} className="flex items-center gap-3">
-                      <span className="font-display w-5 text-right text-[16px] text-[var(--color-dim)]">{i + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-mono text-[11px] text-[var(--color-muted)]">{d.name}</span>
-                          <span className="font-mono text-[11px] text-[var(--color-web)]">{d.count}</span>
-                        </div>
-                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                          <div
-                            className="h-full rounded-full"
-                            style={{
-                              width: `${Math.max(3, share * 100).toFixed(1)}%`,
-                              background: i === 0 ? "var(--accent)" : i < 3 ? "var(--accent-2)" : "rgba(238,241,248,0.25)",
-                            }}
-                          />
-                        </div>
+        <Panel notch className="xl:col-span-4">
+          <PanelHeader kicker="Leaderboard" title="Top Districts" />
+          <div className="mt-4 space-y-3 px-5 pb-4">
+            {districtRows.length === 0 ? (
+              <p className="font-mono text-[11px] text-[var(--color-dim)]">No districts on record yet.</p>
+            ) : (
+              districtRows.map((d, i) => {
+                const max = districtRows[0].count;
+                return (
+                  <div key={d.name} className="flex items-center gap-3">
+                    <span className="w-7 font-display text-2xl text-white/15">{i + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-medium">{d.name}</span>
+                        <span className="font-mono text-xs text-web">{d.count}</span>
+                      </div>
+                      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.05]">
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{ width: `${(d.count / max) * 100}%` }}
+                          transition={{ delay: 0.1 * i, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+                          className="h-full bg-[linear-gradient(90deg,var(--accent),var(--accent-2))]"
+                        />
                       </div>
                     </div>
-                  );
-                })
-              )}
-            </div>
-          </Panel>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </Panel>
 
-          <Panel cut notch className="p-5 xl:col-span-4">
-            <PanelHeader
-              kicker="Latest drops"
-              title="Recent Orders"
-              action={
-                <Link
-                  href="/orders"
-                  className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--color-muted)] transition-colors hover:text-[var(--color-web)]"
-                >
-                  All →
-                </Link>
-              }
-            />
-            <div className="mt-3 space-y-2.5">
-              {recent.length === 0 ? (
-                <p className="font-mono text-[11px] text-[var(--color-dim)]">
-                  {loading ? "Loading orders…" : "No orders on record yet."}
-                </p>
-              ) : (
-                recent.map((o) => {
-                  const name = o.customer_name?.trim() || "Guest";
-                  return (
-                    <div
-                      key={o.id}
-                      className="flex items-center gap-2.5 rounded-[10px] border border-white/5 bg-white/[0.02] px-3 py-2.5"
-                    >
-                      <span
-                        className="font-comic flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-black"
-                        style={{ background: hueOf(name) }}
-                      >
-                        {initialsOf(name)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12px] text-[var(--color-web)]">{name}</p>
-                        <p className="truncate font-mono text-[10px] text-[var(--color-dim)]">
-                          {o.order_number} · {timeAgo(o.created_at, nowMs)}
-                          {o.district ? ` · ${o.district}` : ""}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <span className="font-display text-[14px] leading-none text-[var(--color-web)]">
-                          {formatBdt(o.total_bdt)}
-                        </span>
-                        <StatusChip status={o.status} />
+        <Panel notch className="xl:col-span-4">
+          <PanelHeader
+            kicker="Latest drops"
+            title="Recent Orders"
+            action={
+              <Link href="/orders" className="font-mono text-[10.5px] uppercase tracking-wider text-muted hover:text-accent">
+                ALL →
+              </Link>
+            }
+          />
+          <ul className="mt-3 px-5 pb-4">
+            {recent.length === 0 ? (
+              <p className="font-mono text-[11px] text-[var(--color-dim)]">
+                {loading ? "Loading orders…" : "No orders on record yet."}
+              </p>
+            ) : (
+              recent.map((o) => {
+                const name = o.customer_name?.trim() || "Guest";
+                return (
+                  <li key={o.id} className="flex items-center gap-3 border-b border-white/[0.04] py-2.5 last:border-0">
+                    <Avatar name={name} hue={hueNum(name)} size={30} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium">{name}</div>
+                      <div className="truncate font-mono text-[10px] text-dim">
+                        {o.order_number} · {timeAgo(o.created_at, nowMs)}
+                        {o.district ? ` · ${o.district}` : ""}
                       </div>
                     </div>
-                  );
-                })
-              )}
-            </div>
-          </Panel>
-        </div>
-
-        <p className="pt-1 text-center font-mono text-[10px] tracking-[0.16em] text-[var(--color-dim)]">
-          With great data comes great responsibility.
-        </p>
+                    <div className="flex flex-col items-end gap-1">
+                      <span className="font-mono text-sm font-semibold">{formatBdt(o.total_bdt)}</span>
+                      <StatusChip status={o.status} />
+                    </div>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        </Panel>
       </div>
-    </>
+
+      <div className="flex items-center justify-center gap-2 pt-2 font-mono text-[10px] uppercase tracking-[0.3em] text-dim">
+        With great data comes great responsibility
+      </div>
+    </div>
   );
 }
