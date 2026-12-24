@@ -7,12 +7,14 @@ import { Logo } from "@/components/brand/logo";
 import { Avatar } from "@/components/ui/primitives";
 import { setPrefs, usePrefs } from "@/lib/prefs";
 import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
 import { isActive, NAV } from "./nav";
 import { createBrowserClient } from "@/lib/supabase/client";
 import { useEffect, useState } from "react";
 
 export function SidebarContent({ collapsed = false, onNavigate, layoutKey }: { collapsed?: boolean; onNavigate?: () => void; layoutKey: string }) {
   const pathname = usePathname();
+  const router = useRouter();
   const unread = 0;
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const supabase = createBrowserClient();
@@ -24,6 +26,11 @@ export function SidebarContent({ collapsed = false, onNavigate, layoutKey }: { c
     }
     loadSession();
   }, [supabase.auth]);
+
+  async function handleSignOut() {
+    await supabase.auth.signOut();
+    router.replace("/login");
+  }
 
   const renderSection = (section: "main" | "system", title: string) => (
     <div className="mb-5">
@@ -91,6 +98,9 @@ export function SidebarContent({ collapsed = false, onNavigate, layoutKey }: { c
         {!collapsed && (
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold">{userEmail ?? "User"}</div>
+            <button onClick={handleSignOut} className="mt-1 w-full text-left font-mono text-[10px] uppercase tracking-wider text-muted hover:text-accent">
+              Sign out
+            </button>
           </div>
         )}
       </div>
